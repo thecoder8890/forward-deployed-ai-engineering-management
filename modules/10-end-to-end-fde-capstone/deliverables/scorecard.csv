@@ -1,0 +1,16 @@
+dimension,criterion,max_points,sample_score,evidence_source
+Technical Delivery,End-to-end integration (M03-M09 via run_demo.py),12,12,shared/tools/run_demo.py
+Technical Delivery,Evaluation rigor (24 cases recall/citation/abstention),10,9,modules/04-foundation-models-to-production/deliverables/benchmark.csv
+Technical Delivery,Reliability & automated rollback rehearsal,8,7,modules/06-cloud-deployment-and-production/deliverables/rollback-evidence.md
+Technical Delivery,Approval & security access controls (RBAC/SoD/injection),6,6,modules/09-security-compliance-and-governance/tests/test_security_controls.py
+Technical Delivery,Offline reproducibility & honest scope boundaries,4,4,shared/tools/validate_repo.py
+Client Communication,Problem framing & M01 baseline clarity,8,8,modules/10-end-to-end-fde-capstone/deliverables/executive-summary.md
+Client Communication,Architecture trade-offs (RAG vs fine-tuning & CR-01),6,6,modules/02-ai-systems-and-solution-architecture/deliverables/adr-001.md
+Client Communication,Live demo execution (CASE-0042 & CASE-0043),6,6,modules/10-end-to-end-fde-capstone/deliverables/demo-script.md
+Client Communication,Objection handling & viva readiness,5,4,modules/10-end-to-end-fde-capstone/deliverables/viva.md
+Client Communication,Clear decision request & sign-off owners,5,5,modules/10-end-to-end-fde-capstone/deliverables/final-recommendation.md
+Economic Case,Transparent assumptions & cost boundaries,8,8,modules/08-costing-roi-and-economics/deliverables/assumptions.csv
+Economic Case,Calculation accuracy (Month-10 payback & 28.57% ROI),8,8,modules/08-costing-roi-and-economics/tests/test_calculator.py
+Economic Case,Scenario sensitivity (ramp-up & Conservative downside),6,6,modules/08-costing-roi-and-economics/deliverables/scenarios.csv
+Economic Case,Capacity released vs. realized cash discipline,4,4,modules/08-costing-roi-and-economics/deliverables/investment-memo.md
+Economic Case,Go/No-Go recommendation & Gate 5 stop-loss,4,4,modules/10-end-to-end-fde-capstone/deliverables/final-recommendation.md

@@ -1,0 +1,7 @@
+risk_id,risk_description,likelihood,impact,inherent_severity,compensating_control,residual_severity,owner
+RSK-01,Indirect prompt injection in merchant memo attempts to trigger unauthorized refund or CRM write,Medium,High,High,Pattern screening + zero write tools in AI layer + mandatory HITL approval (CTL-02/CTL-04),Low,FDE Lead
+RSK-02,Customer PII (email/PAN/phone) leaks into centralized application logs,Medium,High,High,Deterministic redact_pii/redact_dict filter before log emission (CTL-01),Low,Platform Eng
+RSK-03,Assistant cites superseded policy v1 instead of active v2 or hallucinates missing policy,Medium,High,High,Effective-date filter + 100% abstention verified on M04 eval set + reviewer check,Low,FDE ML Eng
+RSK-04,Cross-customer case state exposure or analyst self-approval of drafted note,Low,High,Medium,Tenant-keyed state store + RBAC + Separation of Duties enforcement (CTL-03),Low,Platform Eng
+RSK-05,Corrupted policy index deployed during refresh degrades live citations,Medium,Medium,Medium,/readyz checksum gate returns 503 + atomic release-manifest rollback (CTL-06),Low,Platform Eng
+RSK-06,Ambiguous query (e.g. EVAL-11) retrieves lower-ranked policy section,Medium,Low,Medium,Mandatory Senior Reviewer verification before any CRM note write,Low,Dispute Ops

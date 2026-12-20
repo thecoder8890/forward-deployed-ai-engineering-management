@@ -1,0 +1,6 @@
+criterion,weight,opt1_saas_buy,opt2_custom_build,opt3_open_vpc_adapt,sensitivity_weight_speed
+Data residency & VPC control,0.30,2,5,5,0.20
+Time to 12-week pilot,0.25,5,2,4,0.45
+Auditability & HITL control,0.25,2,5,4,0.20
+18-month total cost,0.20,3,2,4,0.15
+WEIGHTED_TOTAL,1.00,2.95,3.65,4.30,Opt1=3.50 vs Opt3=4.20 (Opt3 still wins)

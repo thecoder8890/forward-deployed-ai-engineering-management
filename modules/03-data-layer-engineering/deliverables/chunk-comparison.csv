@@ -1,0 +1,3 @@
+strategy,chunk_count,avg_chars,exceptions_intact,total_exceptions
+fixed_140_overlap_20,16,122.2,4,4
+section_based,6,292.5,4,4

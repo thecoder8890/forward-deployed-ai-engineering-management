@@ -1,0 +1,10 @@
+field_name,source,classification,crosses_to_ai,redaction_rule,retention_days,owner
+case_id,CRM,Internal,Yes,Pass verbatim (non-PII synthetic key),365,Dispute Ops
+customer_id,CRM,Pseudonymous ID,Yes,Tenant-scoped key only,365,Dispute Ops
+customer_email,CRM / Free-Text,Confidential PII,No,Scrubbed to [REDACTED_EMAIL] at ingest & log,0_in_ai_logs,Data Steward
+card_pan,Card Ledger / Free-Text,PCI Sensitive,No,Scrubbed to [REDACTED_PAN] at ingest & log,0_in_ai_logs,Card Platform
+phone_number,CRM / Free-Text,Confidential PII,No,Scrubbed to [REDACTED_PHONE] at ingest & log,0_in_ai_logs,Data Steward
+amount_minor,Card Ledger,Internal Financial,Yes,Integer minor units (INR paise),365,Card Platform
+tx_state,Card Ledger,Internal Operational,Yes,Enum validated (pending/settled/reversed),365,Card Platform
+policy_text,Policy Repo,Internal Policy,Yes,Version-pinned read-only chunks,730,Compliance
+approval_id,HITL Gate,Audit Metadata,No,Stored in immutable audit log,1825,Risk & Audit

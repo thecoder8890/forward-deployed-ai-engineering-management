@@ -1,0 +1,8 @@
+control_id,control_name,nist_rmf_function,implementation_file,automated_test,status
+CTL-01,Inbound & Log PII Redaction,Map / Manage,modules/09-security-compliance-and-governance/src/security_controls.py,test_pii_redaction_scrubs_email_pan_and_phone,verified_locally
+CTL-02,Indirect Prompt-Injection Screening,Measure / Manage,modules/09-security-compliance-and-governance/src/security_controls.py,test_indirect_prompt_injection_flagged_while_clean_case_passes,verified_locally
+CTL-03,RBAC Tenant Isolation & Separation of Duties,Govern / Manage,modules/09-security-compliance-and-governance/src/security_controls.py,test_tenant_isolation_rbac_and_separation_of_duties,verified_locally
+CTL-04,Fail-Closed HITL Approval & Expiry Gate,Govern / Manage,modules/09-security-compliance-and-governance/src/security_controls.py,test_fail_closed_approval_and_valid_approval_path,verified_locally
+CTL-05,Idempotent CRM Write & Replay Protection,Manage,modules/05-agentic-workflows/src/agent_workflow.py,test_agent_workflow.py,verified_locally
+CTL-06,Atomic Rollback & Readiness Fail-Closed (503),Measure / Manage,modules/06-cloud-deployment-and-production/src/rollback_rehearsal.py,test_rollback_rehearsal_passes,verified_locally
+CTL-07,Formal Legal / DPO Production DPA Review,Govern,External Legal Process,Manual DPO sign-off prior to live customer PII,pending_external_review

@@ -1,0 +1,9 @@
+# Optional dependencies for extended labs (core tests & offline demo use Python stdlib only)
+# Install via: pip install -r requirements.txt
+fastapi>=0.115.0
+uvicorn>=0.32.0
+pydantic>=2.9.0
+pandas>=2.2.0
+pytest>=8.3.0
+# Optional for Module 03 local Spark parity lab (requires Java 17+):
+# pyspark>=3.5.0

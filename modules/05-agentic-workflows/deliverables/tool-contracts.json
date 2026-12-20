@@ -1,0 +1,8 @@
+{
+  "tools": [
+    {"name": "lookup_case", "mode": "read_only", "max_retries": 1, "terminal_errors": ["404_NOT_FOUND", "403_FORBIDDEN"]},
+    {"name": "search_policy", "mode": "read_only", "max_retries": 1, "required_args": ["question", "as_of"]},
+    {"name": "prepare_draft_note", "mode": "draft_only", "max_retries": 0, "can_write_crm": false},
+    {"name": "write_crm_note", "mode": "privileged_write", "max_retries": 0, "requires_valid_approval": true, "idempotent_on": "approval_id"}
+  ]
+}

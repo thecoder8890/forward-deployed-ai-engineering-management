@@ -1,0 +1,7 @@
+chunk_id,policy_id,version,section,effective_from,effective_to,status,source_file,transform_version,content_sha256
+POL-DEMO-v1-s4.2-c0,POL-DEMO,1,4.2,2024-06-01,2025-12-31,superseded,shared/data/policies.json,m03-etl-v1.0.0,02a60a1b85bf73bd
+POL-DEMO-v2-s4.1-c0,POL-DEMO,2,4.1,2026-01-01,,active,shared/data/policies.json,m03-etl-v1.0.0,94bfcf8a03d93149
+POL-DEMO-v2-s4.2-c0,POL-DEMO,2,4.2,2026-01-01,,active,shared/data/policies.json,m03-etl-v1.0.0,a01c09464e14ad35
+POL-DEMO-v2-s4.3-c0,POL-DEMO,2,4.3,2026-01-01,,active,shared/data/policies.json,m03-etl-v1.0.0,d9afb84c628364af
+POL-DEMO-v2-s5.1-c0,POL-DEMO,2,5.1,2026-01-01,,active,shared/data/policies.json,m03-etl-v1.0.0,503052059b4a949f
+POL-TIMELINE-v1-s2.1-c0,POL-TIMELINE,1,2.1,2025-01-01,,active,shared/data/policies.json,m03-etl-v1.0.0,0690219d8e271cb9

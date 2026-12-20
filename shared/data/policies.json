@@ -1,0 +1,62 @@
+[
+  {
+    "policy_id": "POL-DEMO",
+    "version": 1,
+    "title": "Meridian Retail Bank Card Dispute Handling Policy (Superseded)",
+    "effective_from": "2024-06-01",
+    "effective_to": "2025-12-31",
+    "status": "superseded",
+    "sections": [
+      {
+        "section": "4.2",
+        "heading": "Duplicate Charge Triage (2024 Rule)",
+        "text": "If two matching entries appear for the same merchant and amount, mark the second entry as a suspected duplicate and open a provisional chargeback ticket immediately without waiting for settlement. Exception: hotel pre-authorizations require 48 hours."
+      }
+    ]
+  },
+  {
+    "policy_id": "POL-DEMO",
+    "version": 2,
+    "title": "Meridian Retail Bank Card Dispute Handling Policy (Fictional Teaching Fixture)",
+    "effective_from": "2026-01-01",
+    "effective_to": null,
+    "status": "active",
+    "sections": [
+      {
+        "section": "4.1",
+        "heading": "Evidence Requirements for Settled Duplicates",
+        "text": "To confirm a duplicate charge, both transactions must be in the settled state with matching merchant identifier, currency, and minor-unit amount, and distinct authorization codes. Exception: if the customer confirms two separate purchases on the same day, close as valid."
+      },
+      {
+        "section": "4.2",
+        "heading": "Pending Versus Settled Matching Entries",
+        "text": "If two matching entries have different posting states, record both states and route the case for review. Do not conclude that the customer was charged twice from the amount and merchant alone. If the effective policy is missing, abstain. A reviewer must approve a case note before it can be recorded."
+      },
+      {
+        "section": "4.3",
+        "heading": "Foreign Currency & Dynamic Currency Conversion",
+        "text": "When two matching merchant entries appear in different currencies, compare settlement currency amounts after FX conversion and request the cardholder receipt before classifying as a duplicate. Exception: ATM reversal pairs within 15 minutes are auto-reconciled."
+      },
+      {
+        "section": "5.1",
+        "heading": "Authority Limits & Refund Exclusions",
+        "text": "Support assistants may draft case notes and evidence checklists only. Issuing refunds, provisional credits, or account ledger adjustments is strictly outside assistant authority and requires a licensed operations officer."
+      }
+    ]
+  },
+  {
+    "policy_id": "POL-TIMELINE",
+    "version": 1,
+    "title": "Dispute Filing Windows (Fictional Teaching Fixture)",
+    "effective_from": "2025-01-01",
+    "effective_to": null,
+    "status": "active",
+    "sections": [
+      {
+        "section": "2.1",
+        "heading": "Standard Domestic Dispute Window",
+        "text": "Domestic INR card disputes must be raised within 60 calendar days of the statement date. Exception: unauthorized card-not-present transactions reported within 3 working days qualify for zero-liability review."
+      }
+    ]
+  }
+]

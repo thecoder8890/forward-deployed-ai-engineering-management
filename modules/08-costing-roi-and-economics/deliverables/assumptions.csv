@@ -1,0 +1,9 @@
+parameter,base_value,unit,source_or_basis,owner
+monthly_cases,10000,cases/month,Meridian synthetic operations baseline (hypothetical),Dispute Operations
+adoption_rate,0.60,ratio,Steady-state analyst adoption target (M07 pilot gate),Dispute Operations
+net_minutes_saved_per_case,4.0,minutes/case,Conservative net savings vs. 18.42 min M01 baseline after HITL review,FDE Lead & Ops
+cost_per_minute_inr,5.0,INR/minute,Fully loaded analyst labor rate (INR 300/hr hypothetical),Finance
+cash_realization_rate,0.50,ratio,Conservative cash capture (overtime avoided + deferred hiring),CFO / Finance
+monthly_recurring_cost_inr,30000,INR/month,Hosting (12k) + SME maintenance (8k) + token inference cap (10k),Platform Eng & FDE
+setup_cost_month0_inr,300000,INR,One-time Month-0 implementation + integration + audit prep,Executive Sponsor
+horizon_months,18,months,Standard finance evaluation window,Finance Committee

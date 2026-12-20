@@ -1,0 +1,36 @@
+{
+  "contract_version": "1.0.0",
+  "service": "meridian-dispute-assistant-crm-bridge",
+  "headers": {
+    "required": ["X-Correlation-Id"],
+    "required_for_writes": ["X-Idempotency-Key", "X-Reviewer-Id"]
+  },
+  "timeouts_ms": {
+    "crm_read_timeout_ms": 2000,
+    "crm_read_max_retries": 1,
+    "crm_retry_backoff_ms": 200
+  },
+  "analyze_request_schema": {
+    "required_fields": ["case_id", "as_of", "question", "transactions"],
+    "transaction_required_fields": ["id", "merchant", "amount_minor", "currency", "state"],
+    "allowed_states": ["pending", "settled", "reversed"],
+    "amount_minor_type": "non_negative_integer"
+  },
+  "draft_response_schema": {
+    "required_fields": [
+      "case_id",
+      "status",
+      "summary",
+      "citations",
+      "missing_evidence",
+      "approval_required",
+      "case_note_written"
+    ],
+    "allowed_statuses": ["needs_review", "insufficient_evidence", "degraded_crm_unavailable"]
+  },
+  "error_codes": {
+    "400": "VALIDATION_ERROR",
+    "409": "CASE_VERSION_CONFLICT",
+    "503": "CRM_UNAVAILABLE_DEGRADED"
+  }
+}

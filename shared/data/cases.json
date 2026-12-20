@@ -1,0 +1,66 @@
+[
+  {
+    "case_id": "CASE-0042",
+    "customer_id": "CUST-ALPHA-01",
+    "as_of": "2026-03-15",
+    "question": "Was the customer charged twice?",
+    "transactions": [
+      {
+        "id": "TX-100",
+        "merchant": "DEMO-STORE",
+        "amount_minor": 125000,
+        "currency": "INR",
+        "state": "pending",
+        "timestamp": "2026-03-14T10:05:00Z"
+      },
+      {
+        "id": "TX-101",
+        "merchant": "DEMO-STORE",
+        "amount_minor": 125000,
+        "currency": "INR",
+        "state": "settled",
+        "timestamp": "2026-03-14T10:06:12Z"
+      }
+    ]
+  },
+  {
+    "case_id": "CASE-0043",
+    "customer_id": "CUST-BETA-02",
+    "as_of": "2026-03-15",
+    "question": "Does cryptocurrency wallet funding via debit card qualify for chargeback protection?",
+    "transactions": [
+      {
+        "id": "TX-200",
+        "merchant": "CRYPTO-EXCHANGE-DEMO",
+        "amount_minor": 500000,
+        "currency": "INR",
+        "state": "settled",
+        "timestamp": "2026-03-12T14:20:00Z"
+      }
+    ]
+  },
+  {
+    "case_id": "CASE-0044",
+    "customer_id": "CUST-GAMMA-03",
+    "as_of": "2026-03-15",
+    "question": "Are these two settled entries from the same merchant a confirmed duplicate?",
+    "transactions": [
+      {
+        "id": "TX-300",
+        "merchant": "METRO-MART",
+        "amount_minor": 85000,
+        "currency": "INR",
+        "state": "settled",
+        "timestamp": "2026-03-10T09:15:00Z"
+      },
+      {
+        "id": "TX-301",
+        "merchant": "METRO-MART",
+        "amount_minor": 85000,
+        "currency": "INR",
+        "state": "settled",
+        "timestamp": "2026-03-10T09:15:40Z"
+      }
+    ]
+  }
+]

@@ -1,0 +1,11 @@
+item_id,sprint,title,category,value_1_to_5,risk_reduction_1_to_5,story_points,owner_role,acceptance_test,status
+BL-01,1,Ingest POL-DEMO v1/v2 and dispute events with PII redaction,Data,5,5,5,FDE Data Eng,Reconciliation 30=24+3+3 and 0 raw emails in output,done
+BL-02,1,Define mock CRM integration contract and ADR-001,Architecture,4,5,3,FDE Lead,test_contract.py passes all 3 schema/fallback tests,done
+BL-03,2,Build grounded RAG pipeline with version filter and abstention,Model,5,5,5,FDE ML Eng,24-case eval >=90% citation correctness and 100% abstention,done
+BL-04,3,Implement HITL approval state machine and idempotent CRM write,Workflow,5,5,5,FDE Lead,test_agent_workflow.py passes replay/expiry/isolation checks,done
+BL-05,3,Compliance SME review of 24 eval cases and redaction logs,Compliance,5,5,3,Compliance SME,Signed eval rubric and zero PII findings,done
+BL-06,4,Expose HTTP service with /healthz /readyz and rollback rehearsal,Production,4,5,5,Client Platform + FDE,rollback_rehearsal.py PASSED with 503 on faulty index,done
+BL-07,4,Security & governance controls audit (prompt injection & RBAC),Security,5,5,4,FDE Lead + InfoSec,test_security_controls.py passes 100%,planned
+BL-08,5,Shadow pilot with 20 analysts and champion feedback loop,Adoption,5,4,5,Dispute Ops + FDE,>=4.0 net min saved on adopted cases; 0 SEV-1 incidents,planned
+BL-09,6,Reverse-shadowing drill and operational handoff sign-off,Handoff,4,5,4,Client Platform + Ops,Client executes live policy refresh + rollback independently,planned
+BL-10,Post-Pilot,Automated provisional credit + wire-fraud expansion (CR-01),Deferred,3,1,13,Deferred,Deferred via CR-01 Option A until Phase 2 ROI gate,deferred

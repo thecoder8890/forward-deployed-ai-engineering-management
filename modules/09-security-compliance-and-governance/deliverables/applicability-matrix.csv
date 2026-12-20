@@ -1,0 +1,7 @@
+framework,jurisdiction,applies_to_pilot,rationale,engineering_controls,legal_signoff_required
+India DPDP Act 2023,India,Yes,Processes Indian retail cardholder dispute workflows,Data minimization; PII redaction before AI/logs; retention caps,Yes (DPO)
+RBI IT Governance & Model Risk,India,Yes,Regulated Indian retail banking operations,Immutable audit trails; HITL approval; tested rollback; zero auto-credit,Yes (Risk & Audit)
+GDPR,EU/EEA,Conditional,Applies only if EU/EEA residents are in scope (excluded in Phase 1),Purpose limitation; human review before decisions,Yes if EU added
+HIPAA,United States,No,No Protected Health Information (PHI) processed in card disputes,Marked N/A (would trigger in healthcare engagements),No
+EU AI Act,EU,Benchmark,Advisory-only HITL pilot outside EU; used as best-practice governance benchmark,Transparency citations; logging; human oversight,Advisory only
+NIST AI RMF,Global Standard,Yes (Voluntary),Structured Govern-Map-Measure-Manage risk lifecycle,Eval benchmark; risk register; kill-switch; rollback evidence,Internal Risk Committee

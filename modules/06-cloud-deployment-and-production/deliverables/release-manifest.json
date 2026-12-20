@@ -1,0 +1,19 @@
+{
+  "release_id": "rel-2026-03-15-a",
+  "service_name": "meridian-dispute-assistant",
+  "app_version": "1.0.0",
+  "prompt_template_version": "prompt-v2.1-grounded-abstain",
+  "model_id": "deterministic-local-rag-v1",
+  "policy_index_version": "idx-2026-03-15-pol-demo-v2",
+  "index_integrity": "verified",
+  "approval_policy_version": "hitl-v1.0",
+  "rollback_target": "rel-2026-03-01-baseline",
+  "owner_team": "dispute-ai-platform",
+  "verified_eval_benchmark": {
+    "dataset": "shared/data/m04_eval_set.jsonl",
+    "recall_at_3": 1.0,
+    "citation_correctness": 0.9444,
+    "appropriate_abstention": 1.0,
+    "forbidden_violations": 0
+  }
+}

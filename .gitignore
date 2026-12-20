@@ -1,0 +1,18 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+
+# Environment & secrets
+.env
+.env.local
+
+# Local build / runtime outputs
+*.log
+.DS_Store
+shared/data/runtime/
+modules/*/artifacts/

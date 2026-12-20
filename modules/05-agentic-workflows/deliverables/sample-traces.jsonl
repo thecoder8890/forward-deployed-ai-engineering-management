@@ -1,0 +1,8 @@
+{"case_id":"CASE-0042","step":1,"tool":"lookup_case","status":"ok"}
+{"case_id":"CASE-0042","step":2,"tool":"search_policy","hits":3,"status":"ok"}
+{"case_id":"CASE-0042","step":3,"tool":"prepare_draft_note","draft_version":1,"approval_required":true,"status":"awaiting_reviewer"}
+{"case_id":"CASE-0042","step":4,"tool":"write_crm_note","approval_id":"APPR-001","note_id":"NOTE-CASE-0042-v1-1","status":"committed"}
+{"case_id":"CASE-0042","step":5,"tool":"write_crm_note","approval_id":"APPR-001","note_id":"NOTE-CASE-0042-v1-1","status":"idempotent_replay_noop"}
+{"case_id":"CASE-0043","step":1,"tool":"lookup_case","status":"ok"}
+{"case_id":"CASE-0043","step":2,"tool":"search_policy","hits":0,"status":"ok"}
+{"case_id":"CASE-0043","step":3,"tool":"prepare_draft_note","decision":"abstain","status":"ok"}

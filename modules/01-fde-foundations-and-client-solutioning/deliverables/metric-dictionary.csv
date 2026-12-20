@@ -1,0 +1,5 @@
+metric_id,name,type,population,numerator,denominator,window,baseline_value,target_value,owner,data_source
+MET-01,Stratified Active Touch Time,Primary Outcome,All tickets with valid active_touch_min,Sum of active_touch_min per complexity tier,Count of tickets per tier (std n=7; cmp n=5),Weekly rolling,13.00m std / 26.00m cmp (18.42m overall),>=20% reduction per tier,Support Team Lead,shared/data/m01_tickets.csv
+MET-02,Escalation Rate,Secondary Outcome,All tickets created in window,Count of tickets with escalated=true,Total tickets created (n=12),Weekly rolling,33.33% (4/12),<=25.0%,Support Team Lead,shared/data/m01_tickets.csv
+MET-03,Unsupported Recommendation Rate,Hard Guardrail,Audited tickets in window,Tickets with uncited or superseded-policy advice,Total audited tickets (n=12),Weekly QA audit,16.67% (2/12),<=2.0%,Head of Retail Compliance,shared/data/m01_tickets.csv
+MET-04,14-Day Reopening Rate,Hard Guardrail,Closed tickets (excluding missing closed_at such as TKT-005),Closed tickets reopened within 14 days,Total closed tickets (n=11),14-day trailing,18.18% (2/11),<=18.18% (no regression),VP Card Operations,shared/data/m01_tickets.csv

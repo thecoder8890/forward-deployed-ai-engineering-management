@@ -1,0 +1,5 @@
+scenario,steady_state_hours_released_per_month,steady_state_realized_benefit_per_month_inr,steady_state_net_operating_benefit_per_month_inr,payback_month,total_realized_benefit_inr,total_cost_inr,net_benefit_inr,roi_pct
+base_steady_state,400.0,60000.0,30000.0,10,1080000.0,840000.0,240000.0,28.57
+base_with_ramp_up,400.0,60000.0,30000.0,12,1020000.0,840000.0,180000.0,21.43
+conservative,225.0,27000.0,-3000.0,,459000.0,840000.0,-381000.0,-45.36
+optimistic,625.0,112500.0,82500.0,5,1935000.0,840000.0,1095000.0,130.36

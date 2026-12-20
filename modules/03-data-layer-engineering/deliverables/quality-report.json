@@ -1,0 +1,29 @@
+{
+  "transform_version": "m03-etl-v1.0.0",
+  "events_reconciliation": {
+    "input_rows": 30,
+    "accepted": 24,
+    "duplicates": 3,
+    "rejected": 3,
+    "formula_check": "30 = 24 + 3 + 3"
+  },
+  "quarantined_rows": [
+    {
+      "source_row": 29,
+      "event_id": "EVT-BAD-1",
+      "quarantine_reason": "negative_amount_minor"
+    },
+    {
+      "source_row": 30,
+      "event_id": "EVT-BAD-2",
+      "quarantine_reason": "invalid_state:unknown_state"
+    },
+    {
+      "source_row": 31,
+      "event_id": "EVT-BAD-3",
+      "quarantine_reason": "missing_case_id"
+    }
+  ],
+  "pii_redaction_verified": true,
+  "policy_chunks_indexed": 6
+}

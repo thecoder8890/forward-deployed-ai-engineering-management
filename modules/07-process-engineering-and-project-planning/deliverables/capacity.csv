@@ -1,0 +1,19 @@
+sprint,weeks,role,headcount,days_per_sprint,hours_per_day,focus_factor,allocation,net_hours_available,planned_hours,utilization_pct,bottleneck_flag
+1,W1-W2,FDE Pod (Lead+ML+Data),3,10,8,0.75,1.00,180,145,80.6,ok
+1,W1-W2,Client Platform Eng,1,10,8,0.75,0.40,24,18,75.0,ok
+1,W1-W2,Compliance SME,1,10,8,0.75,0.20,12,10,83.3,watch
+2,W3-W4,FDE Pod (Lead+ML+Data),3,10,8,0.75,1.00,180,150,83.3,ok
+2,W3-W4,Client Platform Eng,1,10,8,0.75,0.40,24,20,83.3,ok
+2,W3-W4,Compliance SME,1,10,8,0.75,0.20,12,11,91.7,watch
+3,W5-W6,FDE Pod (Lead+ML+Data),3,10,8,0.75,1.00,180,152,84.4,ok
+3,W5-W6,Client Platform Eng,1,10,8,0.75,0.50,30,24,80.0,ok
+3,W5-W6,Compliance SME,1,10,8,0.75,0.25,15,14,93.3,high_risk
+4,W7-W8,FDE Pod (Lead+ML+Data),3,10,8,0.75,1.00,180,148,82.2,ok
+4,W7-W8,Client Platform Eng,1,10,8,0.50,0.50,30,26,86.7,watch
+4,W7-W8,Compliance SME,1,10,8,0.75,0.20,12,10,83.3,watch
+5,W9-W10,FDE Pod (Lead+ML+Data),3,10,8,0.75,0.90,162,130,80.2,ok
+5,W9-W10,Client Platform Eng,1,10,8,0.75,0.60,36,30,83.3,ok
+5,W9-W10,Dispute Ops Champions,5,10,8,0.75,0.15,45,38,84.4,ok
+6,W11-W12,FDE Pod (Lead+ML+Data),3,10,8,0.75,0.80,144,110,76.4,ok
+6,W11-W12,Client Platform Eng,1,10,8,0.75,0.80,48,40,83.3,ok
+6,W11-W12,Dispute Ops Champions,5,10,8,0.75,0.15,45,36,80.0,ok

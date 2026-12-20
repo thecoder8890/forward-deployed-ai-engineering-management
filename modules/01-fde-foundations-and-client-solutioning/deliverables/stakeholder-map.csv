@@ -1,0 +1,8 @@
+stakeholder_role,quadrant,data_access,eval_thresholds,pilot_go_nogo,policy_retirement,incident_response
+VP Card Operations (Sponsor),Manage Closely,I,C,A,I,I
+Head of Retail Compliance,Manage Closely,A,A,A (veto),A,I
+CRM Platform Lead,Keep Satisfied,C,I,C,I,A
+Support Team Lead,Keep Informed / Co-Design,C,C,C,C,C
+Support Analysts (15 pilot),Keep Informed / Co-Design,I,I,I,I,I
+Forward Deployed Engineer,Manage Closely,R,R,C,R (index sync),R
+Finance Partner,Keep Satisfied,I,I,C,I,I
