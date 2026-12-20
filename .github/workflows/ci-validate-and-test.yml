@@ -1,0 +1,45 @@
+name: CI — Validate Repo, Unit Tests & Offline Demo
+
+on:
+  push:
+    branches: ["main", "master", "feature/**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-and-test:
+    name: Validate Structure, 35 Unit Tests & End-to-End Demo
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Validate repository structure, hours & relative links
+        run: python3 shared/tools/validate_repo.py
+
+      - name: Run all 9 module & shared unittest suites (stdlib only)
+        run: |
+          for d in \
+            shared/tools \
+            preparation/python-and-sql \
+            modules/02-ai-systems-and-solution-architecture/tests \
+            modules/03-data-layer-engineering/tests \
+            modules/04-foundation-models-to-production/tests \
+            modules/05-agentic-workflows/tests \
+            modules/06-cloud-deployment-and-production/tests \
+            modules/08-costing-roi-and-economics/tests \
+            modules/09-security-compliance-and-governance/tests; do
+            echo "=== Running tests in $d ==="
+            python3 -m unittest discover -s "$d" -p "test_*.py" -v
+          done
+
+      - name: Run unified offline end-to-end capstone demo
+        run: python3 shared/tools/run_demo.py

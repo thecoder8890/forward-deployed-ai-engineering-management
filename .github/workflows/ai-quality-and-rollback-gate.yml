@@ -1,0 +1,76 @@
+name: AI Quality, Rollback, Security & ROI Release Gate
+
+on:
+  push:
+    paths:
+      - "shared/data/**"
+      - "modules/03-data-layer-engineering/src/**"
+      - "modules/04-foundation-models-to-production/src/**"
+      - "modules/05-agentic-workflows/src/**"
+      - "modules/06-cloud-deployment-and-production/**"
+      - "modules/08-costing-roi-and-economics/deliverables/calculator.py"
+      - "modules/09-security-compliance-and-governance/src/**"
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  release-quality-gate:
+    name: Enforce M03-M09 Release Thresholds
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: M03 — Verify Data Reconciliation (30=24+3+3) & Zero PII
+        run: |
+          python3 - << 'EOF'
+          import sys, pathlib
+          sys.path.insert(0, "modules/03-data-layer-engineering/src")
+          from pipeline import run_pipeline
+          rep = run_pipeline(write_outputs=False)["quality_report"]
+          rec = rep["events_reconciliation"]
+          assert (rec["input_rows"], rec["accepted"], rec["duplicates"], rec["rejected"]) == (30, 24, 3, 3), rec
+          assert rep["pii_redaction_verified"] is True
+          assert rep["policy_chunks_indexed"] == 6
+          print("M03 Gate PASSED:", rec["formula_check"])
+          EOF
+
+      - name: M04 — Enforce 24-Case Eval Gate (Recall, Citation >= 90%, Abstention = 100%)
+        run: |
+          python3 - << 'EOF'
+          import sys
+          sys.path.insert(0, "modules/04-foundation-models-to-production/src")
+          from eval_runner import run_benchmark
+          res = run_benchmark(write_outputs=False)
+          imp = next(r for r in res if r["mode"] == "improved")
+          assert imp["recall_at_3"] >= 0.95, imp
+          assert imp["citation_correctness"] >= 0.90, imp
+          assert imp["appropriate_abstention"] == 1.0, imp
+          assert imp["forbidden_violations"] == 0, imp
+          print("M04 Gate PASSED:", imp)
+          EOF
+
+      - name: M06 — Execute Automated Rollback Rehearsal (Rel A -> Rel B 503 -> Rel A 200)
+        run: |
+          python3 - << 'EOF'
+          import sys
+          sys.path.insert(0, "modules/06-cloud-deployment-and-production/src")
+          from rollback_rehearsal import run_rehearsal
+          out = run_rehearsal(write_evidence=False)
+          assert out["passed"] is True and out["rollback_triggered"] is True, out
+          print("M06 Rollback Gate PASSED")
+          EOF
+
+      - name: M08 — Verify Deterministic Economics & Payback Hurdles
+        run: python3 -m unittest discover -s modules/08-costing-roi-and-economics/tests -p "test_*.py" -v
+
+      - name: M09 — Verify Defensive Security Controls (PII, Prompt Injection, RBAC/SoD)
+        run: python3 -m unittest discover -s modules/09-security-compliance-and-governance/tests -p "test_*.py" -v
