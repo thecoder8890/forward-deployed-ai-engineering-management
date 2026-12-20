@@ -1,32 +1,41 @@
-# L01: Translate Requirements into a Design
+# L01 — Translating Client Charter into Requirements & SLOs
 
-**Client decision:** Meridian's charter (`M01`) sets a target of ≥20% faster active touch time with ≤2% unsupported recommendations and zero unapproved CRM writes. Your architecture review board asks: *"What measurable Service Level Objectives (SLOs) and automated tests prove this design meets the charter?"*
+## Client Decision
 
-## Prerequisites & Glossary
-- [Module 01 problem-statement.md](../../01-fde-foundations-and-client-solutioning/deliverables/problem-statement.md) and [GLOSSARY.md](../../../GLOSSARY.md) (`SLO`, `ADR`, `HITL`).
+You have a signed Module 01 Pilot Charter (`problem-statement.md`). Before drawing boxes and arrows, Meridian's VP of Architecture asks: *"What are the exact functional contracts, latency SLOs, trust boundaries, and failure fallbacks this system must satisfy?"*
 
-## Charter-to-Requirement-to-Test Mapping
+## Terminology & First Principles
 
-Just as a Spring Boot microservice translates business SLAs into HTTP timeouts, circuit breakers, and integration tests, an FDE maps every charter goal to a testable engineering requirement:
+- **Functional Requirements:** What the system produces (`CASE-0042` cited draft + missing evidence; `CASE-0043` abstention; zero fund movement).
+- **Non-Functional Requirements (NFRs / SLOs):** Quantifiable operational bounds (p95 latency ≤ 3.0s for cloud LLM / ≤ 50ms local, availability ≥ 99.5% during business hours, 0 PII in logs, idempotent CRM writes).
+- **Traceability Matrix:** Every requirement maps directly to an automated test (`test_contract.py`, `test_rag.py`, `test_service.py`) so nothing stays aspirational.
 
-| Requirement ID | Category | Concrete Target *(Assumed Pilot SLO)* | Automated / Operational Verification |
-|---|---|---|---|
-| `REQ-F1` | Functional | Return grounded policy citation (`policy_id`, `version`, `section`) for answerable disputes | Held-out 24-case eval (`M04`) |
-| `REQ-F2` | Functional | Return `status: "insufficient_evidence"` with `citations: []` when no active policy matches | `CASE-0043` contract test |
-| `REQ-Q1` | Latency | p95 draft generation ≤ 2,500 ms (excluding CRM outage fallback) | Load/latency benchmark (`M04`/`M06`) |
-| `REQ-Q2` | Availability | 99.5% daytime availability; graceful degradation when LLM or CRM is down | Fault-injection test (`M06`) |
-| `REQ-S1` | Security / AuthZ | Zero CRM writes without signed reviewer approval bound to `draft_version` | Approval state-machine test (`M05`/`M09`) |
-| `REQ-S2` | Privacy | Zero raw PAN/email in logs or external prompts | Redaction unit test (`M06`/`M09`) |
+*Java / Spring Boot Parallel:* Just as you lock an OpenAPI 3.0 contract, `@Valid` Bean Validation constraints, and Resilience4j timeout budgets before coding a Spring Boot controller, AI solution architecture translates business charter constraints into testable API and data contracts first.
 
-## Worked Example: Tracing `CASE-0042` Against Trust Boundaries
-1. **Input:** Redacted JSON (`CASE-0042`, `amount_minor: 125000`, `currency: "INR"`).
-2. **Trust Boundary 1 (CRM → Assistant):** Only redacted fields cross; raw PAN and customer email stay inside the CRM VPC.
-3. **Trust Boundary 2 (Assistant → Reviewer UI):** Assistant emits a typed draft (`case_note_written: false`).
-4. **Trust Boundary 3 (Approval Service → CRM Write):** Only executed when an authenticated reviewer approves the exact `draft_version`.
+### Charter-to-Architecture Traceability Flow
 
-## Where This Fails & How to Detect It
-- **Failure mode:** Writing untestable requirements like *"the AI should be fast and accurate."*
-- **Detection signal:** Launch week arrives and engineering, ops, and compliance argue over what "good enough" means.
+```mermaid
+flowchart LR
+    C["M01 Pilot Charter<br/>(Save >=4 min, Zero Uncited Claims)"] --> FR["Functional Contracts<br/>(Citations + Missing Evidence + Abstain)"]
+    C --> NFR["Non-Functional SLOs<br/>(p95 <= 3s, 0 PII Logs, Idempotency)"]
+    FR --> D["Component & Sequence Design<br/>(deliverables/component-design.md)"]
+    NFR --> D
+    D --> T["Automated Verification<br/>(M02 contract, M04 eval, M06 rollback)"]
+```
 
-## Independent Exercise
-Add a requirement `REQ-Q3` for **Policy Freshness** (how quickly a newly published `POL-DEMO` v3 must appear in search results) and specify its exact automated verification test. Compare with [deliverables/system-context.md](../deliverables/system-context.md).
+## Worked Example — Converting Charter Constraints into Architecture Rules
+
+| Charter Requirement (M01) | Architectural Translation (M02) | Verifiable Test |
+| :--- | :--- | :--- |
+| "Never declare a pending hold a duplicate" | Require `state` enum (`pending`/`settled`/`reversed`) in `integration-contract.json` | `test_contract.py` + `test_rag.py` (`CASE-0042`) |
+| "Never fabricate policy when absent" | Force `status: "insufficient_evidence"` & `citations: []` below score threshold | `test_rag.py` (`CASE-0043`) |
+| "Survive CRM API timeouts safely" | 2.5s timeout + `Idempotency-Key` header + read-only fallback mode | `deliverables/request-sequences.md` |
+
+## Where It Fails & Anti-Patterns
+
+1. **Unbounded Latency Budgets:** Chaining 5 sequential LLM calls on a synchronous HTTP request causes 18-second timeouts at the bank's API gateway.
+2. **Untestable NFRs ("System must be accurate and fast"):** Without numeric thresholds (`recall@3 >= 0.95`, `p95 <= 3s`), engineering and business argue endlessly at UAT.
+
+## Hands-On Exercise
+
+Inspect [`../deliverables/system-context.md`](../deliverables/system-context.md) and [`../deliverables/integration-contract.json`](../deliverables/integration-contract.json), then trace how `X-Correlation-Id` and `amount_minor` prevent rounding and debugging errors.

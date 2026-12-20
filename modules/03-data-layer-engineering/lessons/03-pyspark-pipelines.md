@@ -1,23 +1,43 @@
-# L03: PySpark Pipelines
+# L03 — Scaling with PySpark Pipelines & Data Skew
 
-**Client decision:** A client engineer asks whether to run Meridian's 10,000-row/month dispute pipeline on an Apache Spark cluster or keep it in lightweight Python. You must understand Spark's execution model (lazy evaluation, shuffles, skew), verify local PySpark parity, and know when distributed compute adds unnecessary overhead.
+## Client Decision
 
-## Prerequisites & Glossary
-- Completed [L02](./02-python-etl-and-elt.md).
-- Java 17+ (`java -version`) is required to run PySpark locally.
+Meridian's pilot processes 30 synthetic events and 10,000 monthly disputes cleanly in single-node Python. Next year, the card issuer wants to ingest **50 million historical card transactions** for enterprise analytics. When do you switch from Python to **PySpark**, and what JVM prerequisites and shuffle pitfalls must you manage?
 
-## How PySpark Works (Java/JVM Mental Model)
-PySpark is a Python driver API controlling a **JVM-based Apache Spark** execution engine:
-- **Transformations (Lazy):** `.filter()`, `.withColumn()`, `.select()`, `.dropDuplicates()` build a logical execution plan (DAG) without reading data yet.
-- **Actions (Eager):** `.count()`, `.collect()`, `.write.parquet()` trigger Catalyst optimization and execute stages across partitions.
-- **Narrow vs. Wide Transformations (Shuffles):** `filter` stays inside one partition (fast, narrow). `groupBy` and `dropDuplicates` require a **shuffle** across the network (expensive, wide).
-- **Data Skew:** If 80% of disputes belong to one mega-merchant (`DEMO-STORE`), one executor partition gets stuck processing 80% of the data while other cores sit idle. Mitigation: salting keys or Adaptive Query Execution (AQE).
+## Terminology & First Principles
 
-## When NOT to Use Spark
-For 30 rows—or even 500,000 rows (~50 MB)—a single-node Python/DuckDB/SQLite job finishes in milliseconds, whereas Spark incurs JVM startup, shuffle overhead, and cluster operational cost. Use Spark when datasets exceed single-node RAM (tens of GBs to TBs) or must integrate directly with an enterprise Delta Lakehouse.
+- **When Python Suffices (< ~1–5 GB):** Single-node Python/Pandas/DuckDB is faster to develop, cheaper to run, and simpler to debug (`src/pipeline.py`).
+- **When PySpark Is Justified (> ~10–50 GB or distributed lakehouse):** Apache Spark partitions data across worker nodes, executes lazy DAG transformations, and writes columnar Parquet/Delta tables natively.
+- **Narrow vs. Wide Transformations:**
+  - *Narrow (`filter`, `withColumn`, `select`):* Execute in-memory per partition with zero network shuffle.
+  - *Wide (`groupBy`, `join`, `dropDuplicates`):* Trigger a network **shuffle** across executors—the #1 cause of OOMs and straggler tasks under **data skew** (e.g., one mega-merchant like `DEMO-STORE` holding 40% of all rows).
 
-## Worked Local Parity Script
-Inspect [`src/pyspark_pipeline.py`](../src/pyspark_pipeline.py), which implements the exact same `m03_events.csv` validation and deduplication logic in PySpark (when `pyspark` is installed) and verifies sorted row-for-row parity with the pure-Python pipeline.
+*Java / Spring Boot Parallel:* PySpark is a Python API controlling a **JVM Spark driver/executor** via Py4J—that is why `JAVA_HOME` (JDK 11 or 17) is a hard prerequisite even though you write Python code!
 
-## Independent Exercise
-In `src/pyspark_pipeline.py`, identify which line is a **wide transformation (shuffle)** and which line is an **action**. Verify against [assessment/solutions.md](../assessment/solutions.md).
+### PySpark Lazy DAG Execution & Skew Mitigation
+
+```mermaid
+flowchart LR
+    R["1. Read CSV / Parquet<br/>(Lazy DataFrame)"] --> N1["2. Narrow: Filter & Redact<br/>(No Shuffle — Partition Local)"]
+    N1 --> W1{"3. Wide: Join / GroupBy<br/>(Network Shuffle)"}
+    W1 -->|"Small Policy Table (<10 MB)"| BC["Broadcast Join<br/>(Avoids Shuffle Completely!)"]
+    W1 -->|"Skewed Merchant Key"| SALT["Key Salting / AQE<br/>(Splits Hot Partition)"]
+    BC --> WR["4. Action: Write Parquet / Delta<br/>(Triggers DAG Execution)"]
+    SALT --> WR
+```
+
+## Worked Example — Parity Between `pipeline.py` and `src/pyspark_pipeline.py`
+
+In [`../src/pyspark_pipeline.py`](../src/pyspark_pipeline.py):
+- **Validation & Redaction (Narrow):** `F.when(F.col("amount_minor") < 0, "negative_amount_minor")` + `F.lit("[REDACTED_EMAIL]")`.
+- **Policy Join (Broadcast):** Because `policies.json` is tiny (< 1 MB), wrapping it in `F.broadcast(policies_df)` ships a copy to each executor and eliminates a costly shuffle against 50M transactions.
+- **Local Verification Boundary:** Running `pyspark_pipeline.py` requires installing `pyspark` and having `JDK 11/17` configured (`java -version`). Our offline test suite verifies parity using pure Python `pipeline.py` and explicitly marks PySpark execution as optional/untested locally.
+
+## Where It Fails & Anti-Patterns
+
+1. **Calling `.collect()` on 50M Rows:** Pulls the entire distributed dataset into the single JVM driver heap and crashes with `OutOfMemoryError`.
+2. **Python UDFs Inside Hot Loops:** Serializing every row between JVM and Python workers via Py4J is 10–50× slower than built-in `pyspark.sql.functions` (`F.regexp_replace`, `F.sha2`).
+
+## Hands-On Exercise
+
+Inspect [`../src/pyspark_pipeline.py`](../src/pyspark_pipeline.py) and identify why `F.lit("[REDACTED_EMAIL]")` is preferred over a Python `@udf` for redacting `customer_email`.

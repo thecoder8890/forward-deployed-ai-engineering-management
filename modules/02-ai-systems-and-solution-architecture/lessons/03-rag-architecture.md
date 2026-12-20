@@ -1,47 +1,53 @@
-# L03: RAG Architecture
+# L03 — RAG Architecture: Dual-Path Ingestion & Query Design
 
-**Client decision:** Your engineering lead asks for a clear separation between the offline policy ingestion job and the online analyst query service—and wants to know how the system prevents citing a superseded policy or fabricating a citation.
+## Client Decision
 
-## Prerequisites & Glossary
-- Completed [L02](./02-where-ai-helps.md).
+Engineering asks how to structure the RAG system so policy updates never disrupt live analysts and every generated answer can be audited back to a specific document version and byte hash.
 
-## Dual-Path RAG Architecture (Ingestion vs. Query)
+## Terminology & First Principles
 
-Think of **Ingestion** as your nightly/event-driven ETL pipeline (like a Spring Batch or Kafka consumer populating Elasticsearch) and **Query** as your synchronous REST endpoint serving analysts.
+A production RAG architecture is **not** one script—it is **two decoupled pipelines** sharing a versioned, immutable index:
+
+1. **Offline Ingestion Path (Write/Build Time — M03):** Reads raw policies, validates schema, retains historical versions (`v1` and `v2`), chunks by logical section boundary, computes SHA-256 content hashes, and publishes an immutable `policy_chunks.json` / vector index snapshot.
+2. **Online Query Path (Read/Serve Time — M04/M06):** Accepts a redacted case (`CASE-0042`), filters chunks by `effective_from <= as_of`, retrieves top-$k$ passages, verifies score threshold (abstaining if below floor), generates a schema-validated JSON draft, and hands it to the HITL approval gate.
+
+*Java / Spring Boot Parallel:* Identical to **CQRS (Command Query Responsibility Segregation)**—an offline batch/Kafka indexer builds a read-optimized materialized view, while the low-latency REST service queries that immutable view with zero write contention.
+
+### Dual-Path RAG Component Architecture
 
 ```mermaid
 flowchart TB
-  subgraph Ingestion["Offline Ingestion Path"]
-    P[Policy Store] --> PARSE[Parse & Section Split]
-    PARSE --> META["Attach Metadata (policy_id, version, effective_from)"]
-    META --> IDX[(Search / Vector Index)]
-  end
-  subgraph Query["Online Query Path"]
-    Q[Analyst Case + Question] --> FILT["Filter by as_of effective date"]
-    FILT --> RET[Retrieve Top-K Passages]
-    IDX --> RET
-    RET --> GATE{Evidence Found?}
-    GATE -- No --> ABS["Abstain: insufficient_evidence"]
-    GATE -- Yes --> GEN[Assemble Context & Generate Draft]
-    GEN --> VER[Citation & Schema Verifier]
-    VER --> OUT[Typed Draft for Human Review]
-  end
+    subgraph OFF["Offline Ingestion Path (Batch / Event-Driven)"]
+        P1["Raw Policies<br/>(shared/data/policies.json)"] --> P2["Validate & Retain v1/v2<br/>(M03 pipeline.py)"]
+        P2 --> P3["Section Chunker + SHA-256 Lineage"]
+        P3 --> IDX[("Versioned Policy Index<br/>(policy_chunks.json)")]
+    end
+    subgraph ON["Online Query Path (Low-Latency Synchronous HTTP)"]
+        Q1["Analyst Request<br/>(CASE-0042 + as_of)"] --> Q2["PII Redact & Injection Screen"]
+        Q2 --> Q3["Metadata Filter (as_of)<br/>+ Top-k Retrieval"]
+        IDX --> Q3
+        Q3 --> Q4{"Score >= Threshold?"}
+        Q4 -->|"No (CASE-0043)"| AB["Abstain: insufficient_evidence<br/>citations = []"]
+        Q4 -->|"Yes (CASE-0042)"| GEN["Grounded Draft + Citations<br/>+ JSON Schema Validation"]
+        GEN --> HITL["HITL Approval Gate<br/>(approval_required: true)"]
+    end
 ```
 
-*Text description:* Ingestion parses policies into section chunks with version and effective-date metadata and writes to the index. Query filters by `as_of`, retrieves top-k passages, abstains if evidence is missing, otherwise generates a draft and runs citation/schema verification before showing the draft to a human reviewer.
+## Worked Example — Tracing `CASE-0042` vs. `CASE-0043`
 
-## Why an Embedding Is NOT a Document Identifier
-An **embedding** is a dense numeric vector representing semantic similarity (e.g., `[0.12, -0.84, ...]`). Two different versions of `POL-DEMO` (v1 from 2024 and v2 from 2026) have *nearly identical embeddings* because they share 90% of the same words! Therefore:
-- Never rely on vector similarity alone to pick the active policy.
-- Always store explicit structured metadata (`policy_id`, `version`, `effective_from`, `effective_to`, `section`) and filter deterministically by `as_of` *before* ranking.
+- **`CASE-0042` (`as_of: 2026-03-15`):**
+  1. Metadata filter keeps `POL-DEMO v2` (`effective_from: 2026-01-01`) and excludes superseded `v1`.
+  2. Top-1 chunk matches `POL-DEMO v2 §4.2` (*Pending vs. Settled Duplicate Charges*).
+  3. Output draft cites `POL-DEMO v2 §4.2`, lists `Final posting status of TX-100` as missing evidence, and waits for human approval.
+- **`CASE-0043` (Missing Policy):**
+  1. Retrieval scores fall below the grounding threshold.
+  2. Router bypasses generation and immediately emits `status: "insufficient_evidence"`, `citations: []`, `case_note_written: false`.
 
-## Worked Trace: `CASE-0042` vs. `CASE-0043`
-- **`CASE-0042` (`as_of: 2026-03-15`):** Date filter excludes `POL-DEMO` v1 (`effective_to: 2025-12-31`). Retriever returns `POL-DEMO` v2 s4.2. Verifier confirms every cited `(policy_id, version, section)` exists in retrieved context → emits `status: "needs_review"`.
-- **`CASE-0043` (crypto wallet funding):** Retrieval returns zero passages above threshold → Abstention gate triggers *before* generation → returns `status: "insufficient_evidence"`, `citations: []`.
+## Where It Fails & Anti-Patterns
 
-## Where This Fails & How to Detect It
-- **Failure mode:** Omitting the citation verifier—so the LLM invents `POL-DEMO` v2 section `9.9` (which does not exist).
-- **Detection signal:** Citation verifier catches any `(policy_id, version, section)` not present in the retrieved chunk IDs and blocks output.
+1. **Overwriting Old Policy Versions in Place:** Deleting `v1` breaks retroactive audit lookups for disputes dated before `2026-01-01`.
+2. **Naive Fixed-Length Chunking:** Splitting a policy mid-paragraph separates an `"Exception:"` clause from its parent rule (quantified in Module 03's `chunk-comparison.csv`).
 
-## Independent Exercise
-Trace what happens in the diagram above if the **generation service times out**, while the **retrieval index is still healthy**. Which functions still work, and how should the UI notify the analyst? Compare with [deliverables/component-design.md](../deliverables/component-design.md).
+## Hands-On Exercise
+
+Open [`../deliverables/component-design.md`](../deliverables/component-design.md) and identify every trust boundary crossing between the Analyst UI, the RAG Retriever, and the CRM Write Adapter.

@@ -1,31 +1,57 @@
-# L05: Enterprise Integration
+# L05 — Enterprise ERP/CRM Integration Contracts & Failure Fallbacks
 
-**Client decision:** Meridian's existing CRM is a Java / Spring Boot microservice backed by PostgreSQL and Kafka. It returns HTTP 503 during nightly batch windows and occasionally retries webhooks twice. You must design the integration contract so the AI assistant degrades gracefully and never writes duplicate case notes.
+## Client Decision
 
-## Prerequisites & Glossary
-- Familiar with REST, Spring Boot, Kafka, and idempotency keys.
-- Inspect [deliverables/integration-contract.json](../deliverables/integration-contract.json).
+Meridian's legacy CRM API occasionally stalls for 15 seconds or drops TCP connections mid-response. How do you design the integration contract so the AI assistant never creates duplicate case notes, never corrupts currency decimals, and degrades gracefully during a CRM outage?
 
-## Where Spring Boot, Kafka, and Python Fit
+## Terminology & First Principles
 
-| Component | Best Runtime | Responsibility |
-|---|---|---|
-| **CRM Core & Case API** | Java / Spring Boot | System of record, RBAC, case locking, optimistic concurrency (`etag` / `version`) |
-| **Policy Change Events** | Kafka (`policy.updated.v1`) | Notifies ingestion pipeline when `POL-DEMO` v2 is published |
-| **AI Inference & Retrieval Service** | Python (FastAPI) | Policy indexing, RAG retrieval, schema validation, draft synthesis |
-| **Offline Dev / Test Path** | Pure Python (local fixtures) | Zero Kafka/Docker required to test contracts, retrieval, and approval logic |
+Enterprise AI rarely fails inside the LLM—it fails at the **boundary with legacy ERP/CRM systems**. Apply four battle-tested distributed-systems rules:
 
-## Contract Essentials for Regulated Integration
-1. **Correlation ID (`X-Correlation-Id`):** Propagated from CRM → Python service → logs so an incident can be traced end-to-end without logging PII.
-2. **Idempotency Key (`X-Idempotency-Key`):** Required on every approved case-note write (`approval_id + case_id + draft_version`). Replaying the same request returns the original `200 OK` without inserting a second note.
-3. **Optimistic Concurrency (`case_version`):** If another analyst edits the case while a reviewer is approving a draft, the CRM rejects the stale write with `409 Conflict`.
-4. **Timeouts & Fallback:** Set a strict `2,000 ms` read timeout on CRM lookups with 1 bounded retry (`200 ms` backoff). On `503 Service Unavailable`, return a degraded response (`crm_status: "unavailable"`) allowing the analyst to paste redacted transaction details manually or view policy passages directly.
+1. **Integer Minor Units (`amount_minor`):** Represent `INR 1,250.00` as integer `125000` (paise) + ISO currency `"INR"` to eliminate IEEE-754 floating-point rounding bugs (`BigDecimal` / minor units in Java).
+2. **Idempotency Keys (`approval_id` / `Idempotency-Key`):** Every CRM note write carries a deterministic key so retries after a network timeout execute **at most once**.
+3. **Bounded Timeouts & Circuit Breakers:** Cap downstream CRM calls (e.g., 2.5s timeout, max 2 retries with jitter) and fail over to a **read-only advisory banner** if the CRM write endpoint is unavailable.
+4. **Correlation IDs (`X-Correlation-Id`):** Propagate one trace ID across Gateway → AI Service → CRM Audit Log without logging PII.
 
-## Worked Example: Failure & Recovery Sequence
-1. Analyst clicks "Analyze `CASE-0042`".
-2. Assistant calls `GET /api/v1/cases/CASE-0042` (timeout `2s`).
-3. CRM returns `503` (nightly batch). Assistant retries once; still `503`.
-4. Assistant logs `correlation_id` + `crm_read_failed`, falls back to **Policy-Only Search Mode**, and shows a banner: *"CRM temporarily unavailable—showing active `POL-DEMO` v2 passages; case note drafting disabled until CRM recovers."*
+*Java / Spring Boot Parallel:* Direct equivalent of Spring WebClient timeouts + Resilience4j `@CircuitBreaker` + Spring Data `@Version` / idempotency table on a banking REST integration.
 
-## Independent Exercise
-Run `python3 -m unittest discover -s modules/02-ai-systems-and-solution-architecture/tests -p "test_*.py" -v` and inspect how `src/validate_contract.py` rejects a negative `amount_minor` or missing `correlation_id`.
+### End-to-End Request Sequence (Happy Path, Missing Policy & CRM Outage)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant A as Analyst UI
+    participant S as Dispute AI Service
+    participant R as Policy Index (v2)
+    participant CRM as Bank CRM API
+
+    A->>S: POST /v1/disputes/analyze (CASE-0042, X-Correlation-Id)
+    S->>R: Filter as_of=2026-03-15 & Top-k Search
+    R-->>S: POL-DEMO v2 §4.2
+    S-->>A: 200 OK (needs_review, approval_required=true, case_note_written=false)
+
+    Note over A,CRM: Reviewer Approves Note (with Idempotency Key APR-42)
+    A->>S: POST /v1/disputes/approve (APR-42, REV-SENIOR-01)
+    S->>CRM: POST /crm/notes (Idempotency-Key: APR-42, timeout=2.5s)
+    alt CRM Healthy
+        CRM-->>S: 201 Created (note_id)
+        S-->>A: 200 OK (executed=true, notes_written_total=1)
+    else CRM Timeout / 503 Outage
+        CRM--xS: Timeout > 2.5s
+        S-->>A: 503 Degraded Fallback (Draft preserved; retry safely with same APR-42)
+    end
+```
+
+## Worked Example — Contract Validation (`src/validate_contract.py`)
+
+- **Valid Input (`CASE-0042`):** `amount_minor = 125000` (int ≥ 0), `currency = "INR"`, `state = "pending"`, `correlation_id = "corr-42"` → **PASSES**.
+- **Malformed Input:** `amount_minor = -500` or missing `correlation_id` → **REJECTED** immediately at ingress before reaching the retriever (`tests/test_contract.py`).
+
+## Where It Fails & Anti-Patterns
+
+1. **Retrying Non-Idempotent POSTs:** Blindly retrying a timed-out `POST /crm/notes` without an idempotency key writes 3 identical notes to the customer's dispute record.
+2. **Swallowing Outage Errors Silently:** Returning HTTP `200` when the CRM note write actually failed leaves analysts believing the case was updated.
+
+## Hands-On Exercise
+
+Run `python3 -m unittest discover -s modules/02-ai-systems-and-solution-architecture/tests -p "test_*.py" -v` and trace all three scenarios in [`../deliverables/request-sequences.md`](../deliverables/request-sequences.md).

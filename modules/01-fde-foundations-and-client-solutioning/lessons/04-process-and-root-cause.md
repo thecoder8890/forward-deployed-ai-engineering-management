@@ -1,39 +1,42 @@
-# L04: Process and Root Cause
+# L04 — Process Decomposition & Root-Cause Analysis
 
-**Client decision:** Meridian's CRM export shows `TKT-004` took 135 minutes from creation to closure. Before proposing an AI assistant, you must separate queue wait time, active analyst touch time, external customer wait time, and rework—and test whether a simpler non-AI fix (like a better intake form) solves more of the delay.
+## Client Decision
 
-## Prerequisites & Glossary
-- Completed [L03](./03-discovery-interviews.md).
-- Inspect [`shared/data/m01_tickets.csv`](../../../shared/data/m01_tickets.csv).
+Meridian's dispute tickets show an end-to-end SLA of 48 hours, yet analysts claim active work takes under 20 minutes. Where is the actual time going, and which part can an AI assistant realistically improve?
 
-## Decomposing End-to-End Cycle Time
+## Terminology & First Principles
 
-$$\text{Total Cycle Time} = \text{Queue Wait} + \text{Active Touch Time} + \text{External Wait (Interrupted)} + \text{Rework}$$
+- **Active Touch Time:** Minutes an analyst actively spends reading ledgers, searching policies, and drafting notes (`18.42 min` mean in `m01_tickets.csv`).
+- **Wait / Queue Time:** Idle elapsed time waiting for customer receipts, merchant settlement (`TX-100` pending → settled), or supervisor queue pickup.
+- **Root-Cause Decomposition (5 Whys / Fishbone):** Separates **systemic data/search friction** (fixable by AI + integration) from **external settlement waits** (unfixable by AI).
 
-### Worked Numerical Example (`TKT-004` vs. `TKT-003` from `m01_tickets.csv`)
-- **`TKT-004` (Interrupted work):**
-  - Created `10:00`, picked up `10:15` → **Queue Wait = 15 min**.
-  - Closed `12:15` (elapsed after pickup = 120 min), recorded `active_touch_min = 16 min` → **External Wait = 104 min** (waiting for customer receipt).
-  - **Interpretation:** An AI assistant can only compress the 16 minutes of active touch time; it cannot eliminate the 104-minute customer reply wait.
-- **`TKT-003` (Policy-error rework):**
-  - Created `09:15`, picked up `10:00` → **Queue Wait = 45 min**.
-  - `active_touch_min = 24 min`, `reopened = true`, `unsupported_rec = true` (analyst cited superseded 2024 rule).
-  - **Interpretation:** Here, active policy lookup and version verification are directly addressable by retrieval + citation checks.
+*Java / Spring Boot Parallel:* Exactly like distributed tracing (`OpenTelemetry` / Zipkin) distinguishing 15 ms of local CPU execution from 1,800 ms of downstream network wait—optimizing CPU won't fix a 1.8s DB lock.
 
-## Comparing Non-AI vs. AI Interventions First
+### Active Touch vs. External Wait Decomposition
 
-| Root Cause | Better Intake Form (Non-AI) | Keyword Search Portal (Non-AI) | Grounded RAG Assistant (AI + HITL) |
-|---|---|---|---|
-| Missing customer receipt (`TKT-004`) | **High impact** — prompts customer at submission | Low impact | Low impact (still must wait) |
-| Superseded policy citation (`TKT-003`) | No impact | Medium (analysts still miss exceptions) | **High impact** (filters by `effective_from` + cites section) |
-| Missing evidence checklist (`TKT-010`) | Medium impact | Low impact | **High impact** (flags missing `TX-100` settlement state) |
-| Build & maintenance cost | Very low | Low | Medium–High (needs evals & governance) |
+```mermaid
+flowchart LR
+    T["Total Dispute Cycle Time<br/>(Hours to Days)"] --> W["External Wait Time<br/>(Merchant settlement, customer docs)<br/>NOT reduced by AI"]
+    T --> A["Active Analyst Touch Time<br/>(18.42 min mean in m01_tickets.csv)"]
+    A --> A1["Ledger & CRM Lookup<br/>(3.5 min)"]
+    A --> A2["Policy PDF Hunting<br/>(6.0 min — Primary AI Target)"]
+    A --> A3["Evidence Gap Check<br/>(3.5 min — Secondary AI Target)"]
+    A --> A4["Draft & Reviewer Sign-Off<br/>(5.4 min — HITL Required)"]
+```
 
-**Decision:** Combine a **required intake checklist** (non-AI, handles missing receipts) with a **grounded policy-retrieval & draft assistant** (AI + HITL, handles policy version accuracy and structured evidence gaps).
+## Worked Example — Root-Cause Trace on Reopened Disputes
 
-## Where This Fails & How to Detect It
-- **Failure mode:** Measuring elapsed clock time (`closed_at - created_at`) as "handling time" and promising a 50% reduction when 75% of elapsed time is external wait.
-- **Detection signal:** Pilot analysts love the assistant, yet total ticket turnaround time barely moves.
+- **Observed Symptom:** `18.18%` (`2/11` closed tickets in `m01_tickets.csv`) were reopened after initial handling.
+- **Why 1:** Analysts gave inconsistent guidance on duplicate-looking charges.
+- **Why 2:** They did not distinguish a `pending` authorization hold from a `settled` capture.
+- **Why 3:** `POL-DEMO v1` (superseded) was still returned by keyword intranet search alongside `POL-DEMO v2 §4.2`.
+- **Actionable Root-Cause Fix:** Enforce effective-date metadata filtering (`effective_from <= as_of`) in M03/M04 and auto-extract `missing_evidence: ["Final posting status of TX-100"]`.
 
-## Independent Exercise
-Compute queue wait time (`picked_up_at - created_at`) and active touch time for `TKT-001` (`CASE-0042`) and `TKT-007` from `shared/data/m01_tickets.csv`. Which bottleneck dominates each? Check your numbers in [labs/guided-lab.md](../labs/guided-lab.md).
+## Where It Fails & Anti-Patterns
+
+1. **Promising End-to-End SLA Cuts:** Telling the CFO AI will cut a 5-day chargeback cycle to 5 minutes when Visa/Mastercard settlement windows take 3–5 business days regardless of AI speed.
+2. **Automating Bad Data:** Wrapping an LLM around a broken intranet folder that still contains superseded `POL-DEMO v1` policies amplifies bad advice faster.
+
+## Hands-On Exercise
+
+Using `shared/data/m01_tickets.csv`, compare average `active_touch_min` for `standard` (`n=7`) vs. `complex` (`n=5`) tickets and explain why complex tickets drive disproportionate escalation risk. Verify your numbers in Lesson 05 and [`../deliverables/metric-dictionary.csv`](../deliverables/metric-dictionary.csv).

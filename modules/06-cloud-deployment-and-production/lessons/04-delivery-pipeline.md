@@ -1,25 +1,45 @@
-# L04: Delivery Pipeline & Release Manifests
+# L04 — CI/CD Delivery Pipeline & Atomic Release Manifests
 
-**Client decision:** Reverting the Docker image tag after a bad release failed to fix broken citations—because the prompt template and policy chunk index had changed independently in S3! You must bind all five moving parts into a single immutable **Release Manifest**.
+## Client Decision
 
-## Five Artifacts Bound Together (`deliverables/release-manifest.json`)
-```json
-{
-  "release_id": "rel-2026.03.15-a",
-  "code_version": "1.0.0",
-  "prompt_version": "prompt-v1.1.0",
-  "model_id": "offline-deterministic-v1",
-  "config_version": "cfg-v1.0.0",
-  "policy_index_sha256": "m03-etl-v1.0.0"
-}
+After a routine Tuesday update, analysts report wrong policy citations. Platform Engineering reverts the container image to Monday's Git tag—yet the wrong citations continue! Why did a standard Git revert fail, and how do **atomic release manifests** prevent it?
+
+## Terminology & First Principles
+
+In traditional Spring Boot services, behavior is determined almost entirely by the compiled `.jar` artifact. In enterprise AI services, output behavior is a **5-tuple**:
+$$\text{AI Release Bundle} = (\text{app\_version},\ \text{prompt\_template\_version},\ \text{model\_id},\ \text{policy\_index\_version},\ \text{approval\_policy\_version})$$
+
+If you store prompts or `policy_chunks.json` in an unversioned mutable bucket, rolling back the Python container image leaves the broken prompt or index live. Locking all five versions inside an immutable **`deliverables/release-manifest.json`** guarantees deterministic promotion and rollback.
+
+### Quality-Gated AI CI/CD Pipeline
+
+```mermaid
+flowchart LR
+    PR["Git Commit / PR<br/>(Code + Prompt + Policy)"] --> UT["1. Unit & Contract Tests<br/>(M02-M09 unittest suites)"]
+    UT --> EV["2. 24-Case Eval Gate<br/>(Citation >= 90%, Abstention = 100%,<br/>0 Forbidden Violations)"]
+    EV --> SEC["3. Security & Rollback Gate<br/>(M09 controls + M06 rehearsal)"]
+    SEC --> MAN["4. Mint Immutable Bundle<br/>(release-manifest.json)"]
+    MAN -->|"All Gates Pass"| CAN["5. Canary Rollout (10% -> 100%)"]
+    EV -.->|"Any Gate Fails"| BLK["Block Deployment"]
 ```
 
-## Automated CI/CD Gate Sequence
-1. **Unit & Contract Tests:** M02 contract checks, M03 reconciliation, M05 approval invariants.
-2. **Held-Out Regression Eval:** M04 `eval_runner.py` (must satisfy `citation_correctness >= 0.94` and `appropriate_abstention == 1.0`).
-3. **Package & Manifest Pin:** Build artifact and emit `release-manifest.json`.
-4. **Local Smoke Test:** Start service, hit `/healthz`, `/readyz`, and `POST /analyze` with `CASE-0042` and `CASE-0043`.
+## Worked Example — Inspecting `deliverables/release-manifest.json`
 
-## Review Question
-*Why might reverting application code alone fail to restore previous answers?*  
-**Answer:** Because AI behavior depends on the 5-tuple `(code, prompt, model, config, policy index)`. Reverting only code leaves a newer broken prompt, model endpoint, or stale index active.
+Our verified manifest (`rel-2026-03-15-a`) binds:
+- `app_version`: `"1.0.0"`
+- `prompt_template_version`: `"prompt-v2.1-grounded-abstain"`
+- `model_id`: `"deterministic-local-rag-v1"`
+- `policy_index_version`: `"idx-2026-03-15-pol-demo-v2"` (`index_integrity: "verified"`)
+- `approval_policy_version`: `"hitl-v1.0"`
+- `rollback_target`: `"rel-2026-03-01-baseline"`
+
+Every HTTP response attaches `X-Release-Id: rel-2026-03-15-a`, making every analyst screenshot immediately traceable to all five versions.
+
+## Where It Fails & Anti-Patterns
+
+1. **Mutable `:latest` Tags:** Deploying `model: latest` or overwriting `policy_chunks.json` in place destroys reproducibility.
+2. **Skipping Eval Gate in CI:** Merging a "small prompt tweak" without running `eval_runner.py` silently breaks `CASE-0043` abstention.
+
+## Hands-On Exercise
+
+Open [`../deliverables/release-manifest.json`](../deliverables/release-manifest.json) and verify that its `verified_eval_benchmark` block matches Module 04's measured `benchmark.csv` values exactly.

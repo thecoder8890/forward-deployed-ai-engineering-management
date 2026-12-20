@@ -1,30 +1,43 @@
-# L06: Embeddings and Retrieval
+# L06 — Embeddings, Cosine Similarity & Metadata Pre-Filtering
 
-**Client decision:** Your team needs to understand how vector similarity actually works before choosing between a lightweight lexical retriever (BM25/TF-IDF) and a dense embedding model—and how metadata filtering prevents retrieving superseded `POL-DEMO` v1.
+## Client Decision
 
-## Prerequisites & Glossary
-- Completed [L05](./05-chunking-strategies.md).
+Meridian asks: *"If we use semantic vector embeddings, why did our prototype still retrieve `POL-DEMO v1` (2025) when an analyst asked about a March 2026 dispute?"* You must understand how similarity math works and why **metadata pre-filtering** is non-negotiable.
 
-## Cosine Similarity From First Principles (2D Hand Calculation)
-An embedding maps text to a numeric vector $\mathbf{a} = [a_1, a_2, \dots, a_n]$. **Cosine similarity** measures the angle between two vectors (independent of vector length):
+## Terminology & First Principles
 
-$$\cos(\theta) = \frac{\mathbf{a} \cdot \mathbf{b}}{\|\mathbf{a}\| \, \|\mathbf{b}\|}$$
+- **Embedding Vector ($\vec{v} \in \mathbb{R}^d$):** Maps text into a dense numeric vector where semantically similar passages lie at small angles to one another.
+- **Cosine Similarity:** Measures directional similarity independent of document length:
+  $$\cos(\theta) = \frac{\vec{a} \cdot \vec{b}}{\|\vec{a}\| \, \|\vec{b}\|}$$
+  Range: `-1.0` (opposite) to `+1.0` (identical direction).
+- **Why Embeddings Fail on Policy Versions:** `POL-DEMO v1 §4.2` and `POL-DEMO v2 §4.2` share ~90% of the same words, so their cosine similarity to `CASE-0042` is nearly identical (`0.91` vs `0.92`). **Never rely on vector similarity to distinguish dates, versions, or tenant IDs**—always apply deterministic **metadata pre-filtering** first!
 
-### Worked 2D Numerical Example
-Let query vector $\mathbf{q} = [3, 4]$ and two candidate policy chunks be $\mathbf{d}_1 = [6, 8]$ (exact match direction) and $\mathbf{d}_2 = [4, 3]$ (partially related):
-1. **Norms:** $\|\mathbf{q}\| = \sqrt{3^2 + 4^2} = \sqrt{25} = 5$; $\|\mathbf{d}_1\| = \sqrt{36 + 64} = 10$; $\|\mathbf{d}_2\| = \sqrt{16 + 9} = 5$.
-2. **Dot products:** $\mathbf{q} \cdot \mathbf{d}_1 = (3)(6) + (4)(8) = 18 + 32 = 50$; $\mathbf{q} \cdot \mathbf{d}_2 = (3)(4) + (4)(3) = 24$.
-3. **Cosine similarities:**
-   - $\cos(\mathbf{q}, \mathbf{d}_1) = \frac{50}{5 \times 10} = \mathbf{1.00}$
-   - $\cos(\mathbf{q}, \mathbf{d}_2) = \frac{24}{5 \times 5} = \mathbf{0.96}$
+### Hybrid Metadata Pre-Filter + Retrieval Pipeline
 
-## Why Metadata Filtering Must Run Before Ranking
-Suppose `POL-DEMO` v1 (`effective_to: 2025-12-31`) has cosine similarity `0.97` to a March 2026 query, while active `POL-DEMO` v2 (`effective_from: 2026-01-01`) has `0.95`. Without pre-filtering by `effective_from <= as_of <= effective_to`, semantic search returns the illegal superseded rule!
+```mermaid
+flowchart LR
+    Q["Query: CASE-0042<br/>as_of = 2026-03-15<br/>tenant = RETAIL-CARDS"] --> F["1. Deterministic Pre-Filter<br/>effective_from <= as_of<br/>AND (effective_to IS NULL OR as_of <= effective_to)"]
+    IDX[("All 6 Policy Chunks<br/>(v1 + v2)")] --> F
+    F -->|"Only Active Chunks Pass"| SIM["2. Score Candidates<br/>(Lexical BM25 / Cosine Similarity)"]
+    SIM --> TOP["3. Top-k Selection + Threshold Gate<br/>(Rank 1: POL-DEMO v2 §4.2)"]
+```
 
-## Lexical Baseline vs. Semantic Search
-- **Lexical (BM25 / token overlap):** Fast, deterministic, zero GPU/API cost, excels on exact identifiers (`POL-DEMO`, `TX-100`, `INR`, `4.2`). Fails on pure synonyms ("double billed" vs. "duplicate entry").
-- **Semantic (Dense Embeddings):** Captures synonyms and paraphrases, but can blur exact IDs and requires an embedding model.
-- **Enterprise best practice:** **Metadata filter + Hybrid retrieval (Lexical + Semantic)**—using our deterministic lexical + domain-synonym index for offline reproducibility and optional embeddings in production.
+## Worked Numerical Example — 2D Cosine Similarity by Hand
 
-## Independent Exercise
-Compute $\cos(\mathbf{a}, \mathbf{b})$ by hand for $\mathbf{a} = [1, 0]$ and $\mathbf{b} = [0, 1]$, and interpret what a score of `0.0` means for abstention on `CASE-0043`. Check [assessment/solutions.md](../assessment/solutions.md).
+Suppose a simplified 2D embedding space represents `[duplicate_charge_concept, wire_fraud_concept]`:
+- Query $\vec{q}$ (`CASE-0042`): `[3, 1]` $\implies \|\vec{q}\| = \sqrt{3^2 + 1^2} = \sqrt{10} \approx 3.162$
+- Chunk $\vec{a}$ (`POL-DEMO v2 §4.2`): `[4, 1]` $\implies \|\vec{a}\| = \sqrt{17} \approx 4.123$
+- Chunk $\vec{b}$ (Wire Fraud): `[0, 5]` $\implies \|\vec{b}\| = 5.000$
+
+Compute similarities:
+- $\cos(\vec{q}, \vec{a}) = \frac{3(4) + 1(1)}{3.162 \times 4.123} = \frac{13}{13.038} \approx \mathbf{0.997}$ (strong match)
+- $\cos(\vec{q}, \vec{b}) = \frac{3(0) + 1(5)}{3.162 \times 5.000} = \frac{5}{15.811} \approx \mathbf{0.316}$ (below threshold → reject)
+
+## Where It Fails & Anti-Patterns
+
+1. **Post-Filtering Instead of Pre-Filtering:** Fetching top-3 globally and *then* filtering out superseded `v1` chunks can leave you with 0 results when `v1` crowded out `v2`.
+2. **Ignoring Hybrid Lexical + Dense Signals:** Pure dense embeddings often miss exact policy codes (`POL-DEMO`, `§4.2`, `TX-100`); combining metadata filtering + lexical/BM25 + dense embeddings yields far stronger precision in banking.
+
+## Hands-On Exercise
+
+Read [`../deliverables/pipeline-runbook.md`](../deliverables/pipeline-runbook.md) and trace how `shared/data/policy_chunks.json` feeds directly into Module 04's `retrieve_improved()` function.

@@ -1,24 +1,50 @@
-# L01 — Data Inventory & Trust Boundaries
+# L01 — Data Inventory, Classification & Trust Boundaries
 
 ## Client Decision
 
-Meridian Retail Bank's Data Protection Officer (DPO) asks: *"Before we authorize even a 20-analyst pilot, show me every data field crossing a network boundary, where it is stored, and what happens to customer PII."*
+Meridian Retail Bank's Data Protection Officer (DPO) asks: *"Before we authorize even a 20-analyst pilot, show me every data field crossing a network boundary, its retention period, and proof that customer PII never reaches the AI drafting layer or centralized logs."*
 
-## Trust Boundaries (Java Enterprise Parallel)
+## Terminology & First Principles
 
-In a Spring Boot banking architecture, crossing from the Core Ledger zone into an Analytics or external LLM zone requires explicit Data Loss Prevention (DLP) filtering and contract schemas. In an AI assistant, the same rule holds: **minimize data before it ever reaches the model or log sink**.
+- **Data Inventory (`deliverables/data-inventory.csv`):** Complete field-level catalog documenting source system, sensitivity classification (*Internal*, *Pseudonymous*, *Confidential PII*, *PCI Sensitive*), whether it crosses into AI context, redaction rule, retention days, and named data steward.
+- **Data Minimization:** The strongest privacy control is **not sending sensitive fields at all**. `CASE-0042` needs `amount_minor`, `currency`, `state`, and `merchant_name`—it has zero operational need for `customer_email`, `phone_number`, or `card_pan`.
+- **Trust Boundary:** Any crossing between security zones (Core CRM → Ingress Sanitizer → Read-Only AI Layer → HITL Audit Gate) where authentication, schema validation, and PII scrubbing must be re-enforced.
 
-| Data Field | Classification | Needed by AI? | Treatment Before AI Layer |
-| :--- | :--- | :---: | :--- |
-| `case_id`, `merchant_name`, `amount_minor`, `state` | Internal / Operational | Yes | Passed verbatim (non-identifying) |
-| `customer_email`, `phone`, `card_pan` | Confidential PII / PCI | **No** | Stripped/redacted at M03 ingest & M06 log filter |
-| `policy_chunks.json` (`POL-DEMO` v2) | Internal Policy | Yes | Version-pinned, read-only index |
-| `reviewer_id`, `approval_id` | Audit Metadata | Yes | Logged in immutable audit trail |
+*Java / Spring Security Parallel:* Exactly like enforcing a DTO projection (`DisputeRedactedDto`) at the boundary of a PCI-DSS Cardholder Data Environment (CDE) so raw PANs and customer emails never enter downstream analytics microservices or Splunk/CloudWatch logs.
 
-## Where It Fails
+### Four-Zone Trust Boundary & Data Minimization Flow
 
-Teams often redact PII in the database table but forget free-text fields (`question`, `merchant_memo`, or exception stack traces), leaking emails and card numbers into prompts and centralized logs.
+```mermaid
+flowchart LR
+    subgraph Z1["Zone 1: Core CRM / Ledger (Restricted)"]
+        RAW["Full Dispute Record<br/>(case_id, email, PAN, phone, amount_minor)"]
+    end
+    subgraph Z2["Zone 2: Ingress Sanitization Gate"]
+        SCRUB["redact_pii() + Schema Filter<br/>Drop/Mask Email, PAN, Phone"]
+    end
+    subgraph Z3["Zone 3: Read-Only AI Layer (Zero Write Creds)"]
+        AI["Grounded Retrieval & Draft<br/>Sees ONLY Redacted Operational Fields"]
+    end
+    subgraph Z4["Zone 4: Immutable Audit & HITL Gate"]
+        AUD["X-Correlation-Id Logs (0 PII)<br/>+ Senior Reviewer Approval Store"]
+    end
+    RAW --> SCRUB --> AI --> AUD
+```
 
-## Exercise
+## Worked Example — Field-Level Classification (`deliverables/data-inventory.csv`)
 
-Inspect [`../deliverables/data-inventory.csv`](../deliverables/data-inventory.csv) and identify which two fields are strictly prohibited from entering the prompt context or log sink.
+| Data Field | Classification | Crosses to AI? | Redaction Rule | Retention |
+| :--- | :--- | :---: | :--- | :---: |
+| `case_id`, `amount_minor`, `tx_state` | Internal Operational | Yes | Pass verbatim (`CASE-0042`, `125000`, `pending`) | 365 days |
+| `customer_email` | Confidential PII | **No** | `[REDACTED_EMAIL]` at M03 ingest & M06 log | `0` in AI logs |
+| `card_pan` | PCI Sensitive | **No** | `[REDACTED_PAN]` at ingress & log | `0` in AI logs |
+| `approval_id`, `reviewer_id` | Audit Metadata | No | Immutable audit trail | 1,825 days (5 yrs) |
+
+## Where It Fails & Anti-Patterns
+
+1. **Redacting Structured Columns Only:** Leaving free-text fields (`question`, `merchant_memo`, exception tracebacks) unscanned leaks emails and card numbers directly into prompts and logs.
+2. **Infinite Log Retention:** Storing prompt/response debug payloads forever violates India DPDP purpose limitation and storage bounds.
+
+## Hands-On Exercise
+
+Inspect [`../deliverables/data-inventory.csv`](../deliverables/data-inventory.csv) and [`../deliverables/data-flow.md`](../deliverables/data-flow.md), and verify that all three PII/PCI fields have `crosses_to_ai = No`.

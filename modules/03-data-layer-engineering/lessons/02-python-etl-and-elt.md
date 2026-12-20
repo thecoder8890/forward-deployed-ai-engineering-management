@@ -1,33 +1,45 @@
-# L02: Python ETL and ELT
+# L02 — Python ETL vs. ELT Pipelines & Deterministic Reconciliation
 
-**Client decision:** Meridian's daily dispute export (`shared/data/m03_events.csv`) contains 30 rows—including customer emails that must be redacted before downstream AI use, 3 exact duplicate rows from a Kafka retry, and 3 malformed rows. You must build an idempotent Python ETL pipeline that preserves raw fixtures and reconciles every row.
+## Client Decision
 
-## Prerequisites & Glossary
-- Completed [L01](./01-data-sources-and-contracts.md).
+Meridian's Data Steward asks: *"How do I know your ingestion script didn't silently drop 5 dispute events or leak customer emails into the AI index?"* You must choose between **ETL** and **ELT** and prove exact row reconciliation.
 
-## ETL vs. ELT in Enterprise Deployments
-- **ETL (Extract-Transform-Load):** Clean, redact PII, and validate *before* loading into the downstream store. Essential for regulated banking when raw emails/PANs cannot enter the AI index.
-- **ELT (Extract-Load-Transform):** Land raw files in a secure bronze zone (e.g., S3/Delta Lake with strict IAM) and transform into silver/gold tables using SQL or Spark.
+## Terminology & First Principles
 
-## Same Business Rule in SQL vs. Python
-**Rule:** Accept only rows with non-empty `case_id`, `amount_minor >= 0`, and `state IN ('pending', 'settled', 'reversed')`, keeping the first occurrence of each `event_id`.
+- **ETL (Extract → Transform → Load):** Redact PII, validate schemas, and quarantine malformed rows *before* loading into the AI store. Mandatory when raw PII (`customer_email`, `card_pan`) is legally barred from landing in the downstream analytics/AI zone (e.g., **Healthcare HIPAA de-identification** before clinical NLP, or **Meridian India DPDP** redaction before AI indexing).
+- **ELT (Extract → Load → Transform):** Land raw immutable files in a locked bronze/raw lakehouse first, then transform with SQL/Spark into silver/gold tables. Ideal when raw data is already permitted inside the warehouse boundary and replayability is paramount.
+- **Exact Reconciliation Invariant:** Every batch run must satisfy:
+  $$\text{Input Rows} = \text{Accepted Rows} + \text{Duplicate Rows} + \text{Quarantined (Rejected) Rows}$$
 
-- **SQL:**
-  ```sql
-  SELECT DISTINCT event_id, case_id, merchant, amount_minor, currency, state, event_time
-  FROM raw_events
-  WHERE case_id IS NOT NULL AND case_id <> ''
-    AND amount_minor >= 0
-    AND state IN ('pending', 'settled', 'reversed');
-  ```
-- **Python (`src/pipeline.py`):** Evaluates validation rules in a deterministic order (**invalid checks first, then duplicate check**) so no single row ever receives two failure categories, guaranteeing `input_count == accepted + duplicates + rejected`.
+### Deterministic ETL & Quarantine Pipeline (`src/pipeline.py`)
 
-## Worked Verification (`m03_events.csv`)
-Run from repo root:
-```bash
-python3 modules/03-data-layer-engineering/src/pipeline.py
+```mermaid
+flowchart LR
+    IN["Raw Input<br/>(m03_events.csv: 30 rows)"] --> VAL{"1. Schema & Enum Check<br/>(BEFORE Deduplication)"}
+    VAL -->|"Invalid (3 rows)"| Q["Quarantine Log<br/>EVT-BAD-1: negative_amount_minor<br/>EVT-BAD-2: invalid_state:unknown_state<br/>EVT-BAD-3: missing_case_id"]
+    VAL -->|"Valid (27 rows)"| DEDUP{"2. Dedup by event_id"}
+    DEDUP -->|"Duplicate (3 rows)"| DUP["Duplicate Counter<br/>(3 exact dupes skipped)"]
+    DEDUP -->|"Unique (24 rows)"| RED["3. PII Redaction<br/>(customer_email -> [REDACTED_EMAIL])"]
+    RED --> OUT["Clean Silver Output<br/>(24 accepted rows)<br/>Check: 30 = 24 + 3 + 3"]
 ```
-Expected reconciliation: `30 input = 24 accepted + 3 duplicates + 3 rejected` (`EVT-BAD-1` negative amount, `EVT-BAD-2` unknown state, `EVT-BAD-3` missing `case_id`), with all `customer_email` values replaced by `[REDACTED_EMAIL]`.
 
-## Independent Exercise
-Inspect `modules/03-data-layer-engineering/src/pipeline.py` and explain why checking *validity before deduplication* prevents a malformed row that appears twice from distorting the duplicate count.
+## Worked Example — Verified `src/pipeline.py` Run
+
+- **Input:** `shared/data/m03_events.csv` (`30` total rows).
+- **Step 1 (Validate First):** Checking schema *before* deduplication ensures a malformed row never gets double-counted as both invalid and duplicate. Catches exactly `3` rows (`EVT-BAD-1`, `EVT-BAD-2`, `EVT-BAD-3`).
+- **Step 2 (Deduplicate):** `seen_event_ids` filters `3` exact duplicate `event_id` rows.
+- **Step 3 (Redact & Verify):** All `24` accepted rows have `customer_email == "[REDACTED_EMAIL]"` (`pii_redaction_verified: true`).
+- **Output (`deliverables/quality-report.json`):** `"formula_check": "30 = 24 + 3 + 3"`.
+
+## Mini-Case — Healthcare De-Identification (ETL Mandatory)
+
+In a hospital clinical-notes RAG project, raw discharge summaries contain patient names, MRNs, and dates of birth (PHI). Running **ETL** de-identification *before* embedding ensures PHI never enters the vector database or external embedding API.
+
+## Where It Fails & Anti-Patterns
+
+1. **Deduplicating Before Validation:** If the first occurrence of `event_id` is malformed and the second is valid, naive dedup-first drops the good row.
+2. **Non-Idempotent Appends:** Re-running a pipeline on unchanged data appends 6 duplicate chunks every night unless keyed deterministically (`chunk_id`).
+
+## Hands-On Exercise
+
+Run `python3 modules/03-data-layer-engineering/src/pipeline.py` twice in a row and verify `shared/data/policy_chunks.json` still contains exactly `6` chunks with identical SHA-256 hashes.

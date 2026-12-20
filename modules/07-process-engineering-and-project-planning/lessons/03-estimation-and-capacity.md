@@ -1,29 +1,38 @@
-# L03 — Estimation and Team Capacity
+# L03 — Estimation, Team Capacity & SME Bottlenecks
 
 ## Client Decision
 
-Engineering estimates 60 story points for the 12-week pilot. Can a 3-person FDE pod + part-time client SMEs actually finish on time, or is the plan silently over-committed?
+Engineering estimates 39 story points across Sprints 1–6. Can a 3-person FDE pod plus part-time Client Platform and Compliance SMEs actually deliver on time without silent burnout or hidden queues?
 
-## Core Formula — Effective Sprint Capacity
+## Terminology & First Principles
 
-$$\text{Net Capacity (hrs/sprint)} = \text{Headcount} \times \text{Days/Sprint} \times \text{Hours/Day} \times \text{Focus Factor} \times \text{Allocation}$$
+- **Focus Factor (`0.75`):** Real teams never get 8 uninterrupted coding hours per day; ceremonies, code reviews, incident triage, and Slack consume ~25% of nominal hours.
+- **Net Sprint Capacity Formula:**
+  $$\text{Net Capacity (hrs/sprint)} = \text{Headcount} \times \text{Days/Sprint} \times \text{Hours/Day} \times \text{Focus Factor} \times \text{Allocation}$$
+- **The Enterprise AI Bottleneck Rule:** Engineering capacity is rarely the tightest constraint—**part-time Compliance SMEs (20%–25% allocation)** and **CAB review windows** dictate true critical-path speed.
 
-*Numerical Example (1 two-week sprint = 10 workdays, 8 hrs/day, focus factor 0.75 for meetings/unplanned work):*
-- 1 FDE Lead (100% allocated): $1 \times 10 \times 8 \times 0.75 \times 1.0 = 60\text{ hrs/sprint}$
-- 1 Compliance SME (20% allocated): $1 \times 10 \times 8 \times 0.75 \times 0.20 = 12\text{ hrs/sprint}$
+### Sprint Capacity & Bottleneck Detection Flow
 
-## The Hidden Bottleneck in Enterprise AI
+```mermaid
+flowchart LR
+    HC["Headcount × 10 Days × 8 Hrs<br/>× 0.75 Focus × Allocation"] --> CAP["Net Hours Available<br/>FDE Pod (3 @ 100%): 180 hrs<br/>Platform Eng (1 @ 40%): 24 hrs<br/>Compliance SME (1 @ 20%): 12 hrs"]
+    CAP --> CMP{"Compare Planned vs.<br/>Available Hours"}
+    CMP -->|"<= 85% (Healthy Buffer)"| OK["Green: Safe Contingency"]
+    CMP -->|"86% - 95% (Watch / High Risk)"| RISK["Amber: Sprint 3 SME = 93.3%<br/>(Bump to 25% or pull work to S2)"]
+    CMP -->|"> 95% (Over-Committed)"| REPLAN["Red: Re-sequence or Descope"]
+```
 
-Engineering capacity is rarely the sole bottleneck. **SME labeling, policy sign-off, and security review** (only 12 hrs/sprint) frequently stall sprints even when engineers have spare hours.
+## Worked Example — Reconciling Sprint 3 (`deliverables/capacity.csv`)
 
-## Worked Example — Spotting Over-Allocation
+- **FDE Pod (3 engineers, 100% allocation):** $3 \times 10 \times 8 \times 0.75 \times 1.00 = \mathbf{180\text{ hrs/sprint}}$; planned = `152 hrs` (`84.4%` utilization — healthy buffer).
+- **Compliance SME (1 SME, initially 20%):** $1 \times 10 \times 8 \times 0.75 \times 0.20 = \mathbf{12\text{ hrs/sprint}}$. Sprint 3 requires `14 hrs` (auditing 24 eval cases + redaction logs) → **116.7% over-committed!**
+- **Mitigation Applied:** Increase SME allocation to `25%` in Sprint 3 (`15 hrs` available → `14/15 = 93.3%`, flagged `high_risk`) and pre-label half the cases in Sprint 2.
 
-If Sprint 3 requires 18 hours of Compliance SME review (labeling 24 eval cases + reviewing redaction logs) but only 12 hours are available, Sprint 3 has a **-6 hour deficit** (`150%` utilization) and will slip unless work is shifted to Sprint 2 or a second SME is assigned.
+## Where It Fails & Anti-Patterns
 
-## Where It Fails
+1. **Planning at 100% Utilization:** Zero buffer for a single sick day, unexpected `POL-DEMO` revision, or firewall ticket.
+2. **Modeling Only Developer Hours:** Forgetting Client Platform Eng (`40%–80%`) and Dispute Ops Champions (`15%`) who own deployment and adoption.
 
-Assuming 100% focus factor (80 hrs/sprint per person) or forgetting holidays, incident support, and client CAB (Change Advisory Board) lead times.
+## Hands-On Exercise
 
-## Exercise
-
-Open [`../deliverables/capacity.csv`](../deliverables/capacity.csv), calculate total net engineering hours across Sprints 1–6, and verify whether a 15% contingency buffer remains.
+Open [`../deliverables/capacity.csv`](../deliverables/capacity.csv), sum total FDE net hours across Sprints 1–6 (`1,026 hrs`), and verify which sprint has the highest utilization risk.

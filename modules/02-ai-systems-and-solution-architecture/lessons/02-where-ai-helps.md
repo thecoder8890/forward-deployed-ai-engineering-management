@@ -1,30 +1,49 @@
-# L02: Decide Where AI Helps
+# L02 — Where AI Helps: Rules vs. Search vs. RAG vs. Fine-Tuning
 
-**Client decision:** Meridian's CTO challenges your proposal: *"Why do we need RAG at all? Couldn't we write `if/else` rules in Java, use Elasticsearch keyword search, or fine-tune a small model on last year's tickets?"* You must justify the exact boundary between deterministic code, retrieval, and generation.
+## Client Decision
 
-## Prerequisites & Glossary
-- Completed [L01](./01-requirements-to-design.md).
+Meridian's Lead Architect challenges your proposal: *"Why use RAG at all? Could we solve card disputes with deterministic Java `if/else` rules, plain Elasticsearch keyword search, or a fine-tuned bank LLM?"*
 
-## Comparing Four Approaches Against Meridian's Constraints
+## Terminology & First Principles
 
-| Criterion | Deterministic Rules | Keyword Search | RAG (Retrieval + Generation) | Fine-Tuning Only |
-|---|---|---|---|---|
-| **Weekly policy updates** | Code deploy every week | Instant re-index | **Instant re-index (no retrain)** | Must retrain & re-eval every week |
-| **Exact state check (`pending` vs `settled`)** | **100% reliable** | N/A | Good if paired with deterministic pre-checks | Can hallucinate states |
-| **Multi-section exception synthesis** | Brittle combinatorial rules | Analyst reads raw docs | **Synthesizes + cites exact section** | Cannot cite reliably; stale knowledge |
-| **Abstention when policy absent** | Easy for known enums | Empty search result | **High if gated on retrieval score** | Prone to confident fabrication |
-| **Consistent JSON tone/format** | Exact | N/A | High with schema validation | **Strongest for style/format** |
+Never default to an LLM when a simpler deterministic mechanism suffices. Evaluate all four patterns against **policy churn frequency**, **citation auditability**, and **deterministic state logic**:
 
-## Worked Example: Weekly Policy Changes vs. Inconsistent Formatting
-- **Scenario A (Policy changes weekly):** `POL-DEMO` updates from v1 (2024 provisional chargeback) to v2 (2026 hold pending entries). Under **RAG**, re-indexing the updated policy takes seconds and immediately cites v2. Under **fine-tuning**, the old v1 rule stays baked into model weights until you re-curate data and retrain.
-- **Scenario B (Answer formatting is inconsistent):** Suppose retrieval already finds `POL-DEMO` v2 s4.2, but the model's prose fluctuates wildly. Here, **structured JSON schema prompting + validation** (first) or **lightweight style fine-tuning** (second) solves formatting—never fine-tuning for factual policy storage.
+1. **Deterministic Rules:** Exact boolean/math checks (`amount_minor >= 0`, `TX-100.state == "pending"`, `effective_from <= as_of`). Zero hallucination, 100% deterministic.
+2. **Keyword / Lexical Search (BM25 / Elasticsearch):** Fast document lookup, but returns raw snippets without synthesizing missing-evidence checklists or structured drafts.
+3. **Retrieval-Augmented Generation (RAG):** Retrieves versioned policy chunks at query time and synthesizes a grounded, section-cited draft. Updates in minutes when `POL-DEMO v2` replaces `v1`.
+4. **Fine-Tuning (SFT / LoRA):** Bakes style, tone, or narrow classification patterns into model weights. Poor fit for frequently changing bank policies because retraining is slow and weights cannot guarantee verbatim section citations.
 
-## Hybrid Recommendation for Meridian Bank
-Use **deterministic Python/Java logic** for transaction state comparison (`pending` vs. `settled`), minor-unit math (`125000` → `INR 1,250.00`), and approval enforcement—and use **RAG** strictly for policy retrieval, exception grounding, and draft note synthesis.
+### Architectural Pattern Selection Tree
 
-## Where This Fails & How to Detect It
-- **Failure mode:** Using an LLM to sum `amount_minor` or decide if `TX-100` is pending instead of deterministic code.
-- **Detection signal:** Arithmetic errors or inconsistent boolean logic in regression tests.
+```mermaid
+flowchart TD
+    Q1{"Is logic purely deterministic<br/>(math, enum, date range)?"}
+    Q1 -->|"Yes"| R["Use Deterministic Code / Rules<br/>(Python/Java validation & state filter)"]
+    Q1 -->|"No (Free-text policy + synthesis)"| Q2{"Do source policies change<br/>frequently or require exact citations?"}
+    Q2 -->|"Yes (e.g., POL-DEMO v1 -> v2)"| RAG["Use Hybrid Rules + RAG<br/>(Selected in ADR-001)"]
+    Q2 -->|"No (Stable domain style/format)"| FT["Consider Fine-Tuning<br/>(Only after RAG baseline proves gap)"]
+```
 
-## Independent Exercise
-For `CASE-0042`, list which 2 fields of the expected output should be computed **deterministically** and which 2 require **retrieval/synthesis**. Verify against [deliverables/adr-001.md](../deliverables/adr-001.md).
+## Decision Matrix Against Meridian Constraints
+
+| Criterion | Pure Rules | Plain Search | Hybrid Rules + RAG (Selected) | Fine-Tuned LLM |
+| :--- | :---: | :---: | :---: | :---: |
+| **Policy Update Speed (`v1 → v2`)** | Code deploy | Instant re-index | **Minutes (versioned index)** | Days/weeks (retrain + re-eval) |
+| **Verbatim Section Citation** | Manual strings | Snippet only | **Exact `policy_id/v/section`** | Unreliable (weight memorization) |
+| **Handles Unseen Policy (`CASE-0043`)** | Hardcoded | Empty hits | **Fail-closed abstention** | High hallucination risk |
+| **Synthesizes Missing Evidence** | Rigid | No | **Structured JSON checklist** | Possible, but drift-prone |
+
+## Worked Example — Policy Change Sensitivity
+
+- **Scenario:** Meridian updates `POL-DEMO` from `v1` to `v2` on `2026-01-01` changing the pending-authorization rule in `§4.2`.
+- **With Fine-Tuning:** You must curate new training pairs, retrain weights, re-run full regression benchmarks, and risk the model still recalling `v1` text from pretraining/earlier weights.
+- **With Hybrid Rules + RAG:** M03 re-indexes `policies.json` in < 1 second, deterministic filtering excludes `v1` for `as_of >= 2026-01-01`, and `CASE-0042` immediately cites `POL-DEMO v2 §4.2`.
+
+## Where It Fails & Anti-Patterns
+
+1. **Using an LLM for Arithmetic or Date Comparisons:** Never ask an LLM to subtract timestamps or convert paise to INR—compute it deterministically and pass the verified fields into the prompt.
+2. **Fine-Tuning as a Knowledge Database:** Fine-tuning teaches *form and behavior*, not dynamic enterprise facts.
+
+## Hands-On Exercise
+
+Compare your reasoning against [`../deliverables/option-matrix.csv`](../deliverables/option-matrix.csv) and [`../deliverables/adr-001.md`](../deliverables/adr-001.md).

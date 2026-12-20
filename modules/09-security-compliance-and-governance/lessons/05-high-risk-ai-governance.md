@@ -1,28 +1,41 @@
-# L05 — High-Risk AI Governance & NIST AI RMF
+# L05 — High-Risk AI Governance, NIST AI RMF & Cross-Domain Risk Reviews
 
 ## Client Decision
 
-Meridian's Risk Committee asks how the bank's AI governance framework (modeled on **NIST AI RMF**: *Govern, Map, Measure, Manage*) scales across domains of different risk severity.
+Meridian's Risk Committee adopts the **NIST AI Risk Management Framework (AI RMF 1.0)** and asks how governance rigor should scale across low-risk internal tools, regulated retail banking advisory, medical imaging triage, and defense object detection.
 
-## NIST AI RMF Applied to Meridian
+## Terminology & First Principles
 
-- **Govern:** Named owners (FDE Lead, Compliance SME, Platform Eng), `CR-01` change control, no autonomous financial writes.
-- **Map:** Data inventory (`data-inventory.csv`), applicability matrix, explicit scope exclusions.
-- **Measure:** M04 24-case evaluation benchmark (`94.44%` citation, `100%` abstention), M06 rollback rehearsal, M09 security tests.
-- **Manage:** SEV-1 kill-switch (`read_only` mode), rollback runbook, Week 10 Gate 5 stop-loss.
+NIST AI RMF organizes ongoing AI governance into four continuous functions:
+1. **Govern:** Establish accountability, named risk owners, scope exclusions (`CR-01` deferred), and vendor/IP terms.
+2. **Map:** Document context, data inventory (`data-inventory.csv`), regulatory applicability, and potential failure harms.
+3. **Measure:** Run quantitative, repeatable benchmarks (`M04` 24-case eval, `M06` rollback rehearsal, `M09` security suite).
+4. **Manage:** Deploy compensating controls, blast-radius caps (20 analysts), SEV-1 kill-switches (`read_only`), and Week 10 stop-loss gates.
 
-## Cross-Domain Governance Comparison
+### NIST AI RMF Lifecycle Applied to Meridian Retail Bank
 
-| Domain | Example System | Primary Harm if Wrong | Required Governance Controls |
+```mermaid
+flowchart LR
+    GOV["1. GOVERN<br/>Named Owners, RACI,<br/>Zero Auto-Credit Policy"] --> MAP["2. MAP<br/>Data Inventory, Trust Zones,<br/>DPDP/RBI Applicability Matrix"]
+    MAP --> MEA["3. MEASURE<br/>M04 24-Case Eval (94.44% / 100%)<br/>M06 Rollback & M09 Security Tests"]
+    MEA --> MAN["4. MANAGE<br/>20-Analyst Cap, SEV-1 Kill-Switch,<br/>Gate 5 Stop-Loss & Risk Register"]
+    MAN -.->|"Continuous Drift & Incident Feedback"| GOV
+```
+
+## Cross-Domain High-Risk Governance Comparison
+
+| Dimension | Retail Banking Advisory (Meridian) | Medical Imaging Triage (Healthcare) | Defense Object Detection (Safety-Critical) |
 | :--- | :--- | :--- | :--- |
-| **Retail Banking Advisory (Meridian)** | Card-dispute draft assistant | Wrong policy guidance or PII leak | Grounded citations, mandatory HITL approval, PII redaction, abstention on missing policy |
-| **Medical Imaging Triage (Healthcare)** | Chest X-ray prioritization | Missed critical pathology (false negative) causing delayed clinical care | FDA/CE medical-device pathway, clinical validation across demographic subgroups, radiologist final sign-off, HIPAA PHI safeguards |
-| **Defense Object Detection (Safety-Critical)** | Aerial/maritime target classification | Misclassification leading to physical harm or escalation | Strict human-on-the-loop command authority, adversarial robustness & spoofing testing, classified data air-gapping, formal rules-of-engagement audit |
+| **Primary Harm** | Wrong policy advice or PII leak | Missed pathology (false negative) delaying urgent clinical care | Misclassification causing irreversible physical harm or escalation |
+| **Primary Frameworks** | India DPDP, RBI IT Governance, NIST AI RMF | HIPAA PHI, FDA / CE Software-as-a-Medical-Device (SaMD) | Rules of Engagement, classified air-gapping, formal safety verification |
+| **Human Authority** | Mandatory Senior Reviewer (`SoD`) before CRM note | Board-certified radiologist retains final diagnostic sign-off | Strict human-on-the-loop command authority; no autonomous lethal action |
+| **Unique Validation** | Policy version filtering (`v1` vs `v2`) & abstention | Multi-site clinical subgroup sensitivity/specificity trials | Adversarial spoofing, sensor-degradation & edge-case robustness |
 
-## Key Takeaway
+## Where It Fails & Anti-Patterns
 
-Governance rigor must scale monotonically with **irreversibility and severity of harm**. Never copy a low-risk chatbot checklist onto banking, clinical, or safety-critical domains.
+1. **Copy-Paste Governance Checklists:** Applying a generic marketing-chatbot checklist to banking, clinical, or defense deployments ignores domain-specific irreversible harms.
+2. **Treating Governance as a One-Time Launch Form:** Risk posture changes whenever policies, models, or user cohorts change.
 
-## Exercise
+## Hands-On Exercise
 
-Identify two governance controls required in Medical Imaging Triage that are not needed in Meridian's card-dispute pilot, and two controls shared by all three domains.
+Inspect [`../deliverables/risk-register.csv`](../deliverables/risk-register.csv) and verify how each risk maps from *inherent severity* → *compensating control* → *residual severity*.

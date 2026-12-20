@@ -1,30 +1,56 @@
-# L01: Data Sources and Contracts
+# L01 — Data Sources, Contracts & Join Safety
 
-**Client decision:** Meridian's analytics team joined `dispute_cases` directly to `transactions` and `policies` in SQL—and accidentally doubled the reported disputed INR total for `CASE-0042` because two transactions matched one case. You must establish data contracts, business keys, event vs. processing time, and fan-out-safe joins.
+## Client Decision
 
-## Prerequisites & Glossary
-- Familiar with SQL joins and primary keys (see [Bridge](../../../preparation/python-and-sql/python-for-java-developers.md)).
+Meridian's dispute events arrive in `shared/data/m03_events.csv` while policy rules live in `shared/data/policies.json`. Before writing ingestion code, how do you define strict **data contracts** so silent schema drift, negative amounts, or many-to-many SQL join fan-outs never corrupt downstream RAG retrieval?
 
-## Core Concepts
-- **Business Key vs. Surrogate Key:** `case_id` (`CASE-0042`) and `event_id` (`EVT-001`) are stable business keys; never use auto-incrementing row IDs for cross-system idempotency.
-- **Event Time vs. Processing Time:** `event_time` (`2026-03-14T10:05:00Z`) is when the card transaction happened; `processing_time` is when ETL ingested it. Policy eligibility (`as_of`) must always use **event/case time**, never late ingestion time.
-- **Schema Evolution:** Additive optional columns are backward-compatible; renaming `amount_minor` or changing integer minor units to floats is a breaking change requiring a new contract version (`v2`).
+## Terminology & First Principles
 
-## Worked Example: Preventing Join Fan-Out
-Suppose `cases` has 1 row for `CASE-0042` (`case_fee_minor = 50000`), and `transactions` has 2 rows (`TX-100`, `TX-101`).
-- **Broken join:** `SELECT SUM(c.case_fee_minor) FROM cases c JOIN transactions t ON c.case_id = t.case_id;` returns `100000` (2× fan-out!).
-- **Safe join (aggregate child first):**
-  ```sql
-  WITH tx_agg AS (
-    SELECT case_id, COUNT(*) AS tx_count, SUM(amount_minor) AS total_tx_minor
-    FROM transactions
-    GROUP BY case_id
-  )
-  SELECT c.case_id, c.case_fee_minor, t.tx_count, t.total_tx_minor
-  FROM cases c
-  LEFT JOIN tx_agg t ON c.case_id = t.case_id;
-  ```
-  Returns exactly 1 row for `CASE-0042`: `case_fee_minor = 50000`, `tx_count = 2`, `total_tx_minor = 250000`.
+- **Data Contract:** An explicit, machine-checked agreement between data producer (CRM/Card Ledger) and consumer (AI Pipeline) specifying required fields, types, enums (`pending | settled | reversed`), nullability, and PII treatment.
+- **Join Fan-Out Trap:** Joining a `cases` table (`1` row per `case_id`) to a `transactions` table (`2` rows for `CASE-0042`: `TX-100` and `TX-101`) and then to `policy_versions` (`2` versions: `v1` and `v2`) produces $1 \times 2 \times 2 = 4$ multiplied rows if you forget to filter by effective date (`as_of`), inflating sum totals and duplicate counts!
 
-## Independent Exercise
-Why must a join between `cases` and `policies` filter on `case.as_of >= p.effective_from AND (p.effective_to IS NULL OR case.as_of <= p.effective_to)`? Check [deliverables/data-dictionary.md](../deliverables/data-dictionary.md).
+*Java / SQL Parallel:* Identical to defining strict JPA `@Entity` constraints (`@NotNull`, `@Min(0)`, `@Enumerated`) and verifying primary/foreign key cardinality before writing a `LEFT JOIN` query in PostgreSQL/Oracle.
+
+### Data Contract & Entity Cardinality Diagram
+
+```mermaid
+erDiagram
+    CASE ||--|{ TRANSACTION_EVENT : "has 1..N events (CASE-0042 -> TX-100, TX-101)"
+    POLICY_DOCUMENT ||--|{ POLICY_VERSION : "retains v1 & v2 (never overwrite)"
+    POLICY_VERSION ||--|{ POLICY_CHUNK : "splits into section chunks (SHA-256)"
+    CASE {
+        string case_id PK
+        string customer_id
+        date as_of
+        string question
+    }
+    TRANSACTION_EVENT {
+        string event_id PK
+        string case_id FK
+        int amount_minor "Must be >= 0 (INR paise)"
+        string state "pending | settled | reversed"
+        string customer_email "Redacted at ingest"
+    }
+    POLICY_CHUNK {
+        string chunk_id PK
+        string policy_id
+        int version
+        string section
+        date effective_from
+    }
+```
+
+## Worked Example — Preventing Join Fan-Out on `CASE-0042`
+
+- **Input:** `CASE-0042` (`as_of: 2026-03-15`) has 2 events (`TX-100` pending `125000`, `TX-101` settled `125000`), and `POL-DEMO` has 2 versions (`v1` ended `2025-12-31`, `v2` started `2026-01-01`).
+- **Wrong Join:** Joining without effective-date predicate yields 4 rows and doubles `SUM(amount_minor)` to `INR 5,000.00`.
+- **Safe Contract Join:** Pre-aggregate or filter `policies` where `effective_from <= as_of AND (effective_to IS NULL OR as_of <= effective_to)` first, yielding exact `2` events (`INR 2,500.00` gross across 1 pending + 1 settled) and `1` active policy version (`v2`).
+
+## Where It Fails & Anti-Patterns
+
+1. **Floating-Point Currency Columns:** Storing `1250.00` as `float` causes `1250.0000000000002` equality bugs in reconciliation; always enforce integer `amount_minor`.
+2. **Silent Null Coercion:** Converting missing `case_id` to `""` instead of quarantining `EVT-BAD-3` hides broken upstream producers.
+
+## Hands-On Exercise
+
+Inspect [`../deliverables/data-dictionary.md`](../deliverables/data-dictionary.md) and trace which validation rule catches `EVT-BAD-1`, `EVT-BAD-2`, and `EVT-BAD-3` in `shared/data/m03_events.csv`.

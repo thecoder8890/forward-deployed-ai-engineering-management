@@ -1,29 +1,41 @@
-# L06 — Adoption and Operational Handoff
+# L06 — Pilot Adoption, Champion Networks & Reverse-Shadowing Handoff
 
 ## Client Decision
 
-A technically accurate AI system fails if analysts ignore it or if no client team owns policy updates after the FDE team rolls off in Week 12.
+A 94.44%-accurate AI system delivers `0%` ROI if analysts ignore it or if no internal bank engineer knows how to update `POL-DEMO v3` or execute a rollback after the FDE team rolls off in Week 12.
 
-## Designing for Adoption & Ownership
+## Terminology & First Principles
 
-1. **Champion Cohort:** Train 5 senior dispute analysts in Week 8 to act as floor champions and collect daily friction logs.
-2. **Workflow Placement:** Embed the assistant directly inside the existing CRM case view (zero extra logins).
-3. **Measured Adoption Curve:** Track weekly active analysts (`adopted_cases / total_eligible_cases`) against the 60% steady-state target used in Module 08's ROI model.
-4. **RACI Handoff Matrix:**
+- **Workflow-Native Adoption:** Embed the assistant inside the existing CRM case view (zero extra passwords or browser tabs) and deploy **5 trained floor champions** during Week 9–10 to surface daily friction.
+- **Measured Adoption Curve:** Track `adopted_cases / total_eligible_cases` weekly against the `20% → 40% → 60%` ramp-up curve modeled in Module 08.
+- **Reverse-Shadowing Handoff (Week 11):** Never hand over a static wiki on Friday afternoon. Have the client's own engineers **lead three live operational drills** while FDEs observe silently.
+
+### Week 9–12 Adoption & Reverse-Shadowing Handoff Pipeline
+
+```mermaid
+flowchart LR
+    W9["Week 9-10 Pilot<br/>20 Analysts + 5 Floor Champions<br/>Track Adoption & Net Min Saved"] --> G5{"Gate 5 Stop-Loss:<br/>>=4.0 min saved, 0 SEV-1?"}
+    G5 -->|"Pass"| W11["Week 11 Reverse-Shadowing<br/>(Client Leads, FDE Observes Only):<br/>1. Policy Refresh (M03+M04)<br/>2. Rollback Drill (M06)<br/>3. Access Revocation (M09)"]
+    G5 -->|"Fail"| PAUSE["Pause & Remediate Before Scale"]
+    W11 -->|"All 3 Drills Passed"| SIGN["Week 12 Operational Sign-Off<br/>(Client Owns RACI & Runbooks)"]
+```
+
+## Operational Ownership RACI (Post-Week 12)
 
 | Operational Duty | FDE Team (W1–W12) | Client Platform Eng (Post-W12) | Client Dispute Ops (Post-W12) | Risk & Compliance |
 | :--- | :---: | :---: | :---: | :---: |
 | Policy PDF ingestion & re-indexing | R | **A / R** | C | I |
 | Monthly 24-case eval regression run | R | **R** | **A** | C |
 | SEV-1 / SEV-2 rollback execution | R | **A / R** | I | C |
-| Reviewer roster (`AUTHORIZED_REVIEWERS`) | C | R | **A** | C |
+| `AUTHORIZED_REVIEWERS` roster | C | R | **A** | C |
 
 *(R = Responsible, A = Accountable, C = Consulted, I = Informed)*
 
-## Where It Fails
+## Where It Fails & Anti-Patterns
 
-Handing over a 50-page wiki document on Friday of Week 12 without having the client team execute at least one live policy update and one rollback drill themselves in Week 11.
+1. **Wiki-Drop Handoffs:** Handing over 40 pages of Markdown without verifying the client team has permissions and muscle memory to run `pipeline.py` and `rollback_rehearsal.py`.
+2. **Keeping FDE Admin Keys Active Post-Exit:** Violates least privilege and creates permanent vendor dependency.
 
-## Exercise
+## Hands-On Exercise
 
-Review [`../deliverables/handoff.md`](../deliverables/handoff.md) and identify the three mandatory reverse-shadowing drills the client team must pass before FDE sign-off.
+Inspect [`../deliverables/handoff.md`](../deliverables/handoff.md) and confirm every reverse-shadowing drill maps to an executable script in Modules 03, 04, 06, or 09.

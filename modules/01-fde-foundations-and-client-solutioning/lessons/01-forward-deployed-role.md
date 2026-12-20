@@ -1,34 +1,49 @@
-# L01: The Forward Deployed Role
+# L01 — The Forward Deployed Engineer (FDE) Role & Ownership Boundaries
 
-**Client decision:** Meridian Retail Bank's VP of Operations asks you on Day 1: *"Our card-dispute queue is backing up. Can you wire an LLM into our CRM this month so agents close tickets twice as fast?"* Before writing a single line of code, you must clarify what you own, what client teams own, and who is accountable if an AI recommendation is wrong after launch.
+## Client Decision
 
-## Prerequisites & Glossary
-- Prior familiarity with enterprise software roles (e.g., Spring Boot backend engineer vs. Product Manager).
-- Review [FDE, CRM, and HITL in GLOSSARY.md](../../../GLOSSARY.md).
+Meridian Retail Bank's Head of Operations opens Week 1 with a vague mandate: *"Our card-dispute analysts are overwhelmed. Build us an AI assistant that cuts handling time in half by next quarter."* Before writing a single line of Python, you must decide what you own as a Forward Deployed Engineer (FDE) versus what belongs to Operations, Compliance, and Platform Engineering.
 
-## Why This Matters
-In traditional enterprise IT, a software engineer builds to a frozen Jira specification and hands off to operations. A **Forward Deployed Engineer (FDE)** embeds directly with the client's operational team to convert an ambiguous business bottleneck into a production system—and remains accountable for measurable adoption, reliability, and feeding reusable patterns back to the core platform. (Publicly, Palantir popularized the Forward Deployed Software Engineer title to contrast embedded engineering delivery on top of an existing platform with slide-deck consulting.)
+## Terminology & First Principles
 
-## Tracing One Support Ticket (`CASE-0042`) Across Roles
+A **Forward Deployed Engineer (FDE)** embeds directly with client operators and domain experts to translate messy operational workflows into production AI software with measurable business outcomes. Unlike a pure research ML engineer (who optimizes offline benchmarks) or a traditional IT consultant (who delivers slide decks), the FDE owns the **last mile**: data reality, human workflow adoption, evaluation rigor, and safe production handoff.
 
-Follow `CASE-0042` (two INR 1,250.00 entries at `DEMO-STORE`: `TX-100` pending, `TX-101` settled) from intake to closure:
+*Java / Spring Boot Parallel:* If a standard backend team builds a reusable `OrderService` behind a clean OpenAPI spec handed down by Product, an FDE sits beside warehouse operators, discovers why 18% of orders fail due to undocumented manual workarounds, ships a vertical slice in Spring Boot/Python to fix the real bottleneck, and proves the latency/error drop with production telemetry.
 
-| Stage | Product Manager | Backend SWE (Java/Spring) | Data Scientist | Support Lead | Forward Deployed Engineer |
-|---|---|---|---|---|---|
-| **Intake & Triage** | Prioritizes backlog across quarters | Waits for finalized API spec | Requests historical dump | Assigns analyst queue | Shadows analyst; spots pending vs. settled ambiguity |
-| **Design & Build** | Writes PRD user stories | Builds CRM REST adapter | Trains/evaluates offline model | Validates policy wording | Connects policy retrieval, CRM read contract & review UI |
-| **Launch & Errors** | Tracks adoption KPI | Fixes 500 errors on SLA | Re-tunes offline metrics | Handles escalated customer | Owns end-to-end incident triage, guardrail tuning & playbook |
+### FDE Operating Loop
 
-### Who Owns an Incorrect Recommendation After Launch?
-Responsibility is **shared by explicit boundary**, never left vague:
-- **FDE owns system behavior:** retrieval accuracy, citation grounding, schema enforcement, abstention when policy is missing, and enforcing that no CRM write happens without human approval.
-- **Support Operations / Reviewer owns the final customer decision:** verifying `TX-100`'s posting status and approving or rejecting the drafted note.
-- **Compliance owns policy truth:** ensuring `POL-DEMO` v2 is published and superseded v1 is retired.
+```mermaid
+flowchart LR
+    D["1. Embed & Discover<br/>(Shadow Analysts, Inspect Tickets)"] --> S["2. Scope & Baseline<br/>(One-Page Charter + Guardrails)"]
+    S --> B["3. Build Vertical Slice<br/>(Ingest -> RAG -> HITL Approval)"]
+    B --> E["4. Evaluate & Harden<br/>(24-Case Eval + Rollback + Risk)"]
+    E --> H["5. Adopt & Hand Off<br/>(Reverse-Shadowing -> Client Ops)"]
+    H -.->|"Feedback & Phase 2 CRs"| D
+```
 
-## Where This Fails & How to Detect It
-- **Failure mode ("Hero Consultant Trap"):** The FDE silently accepts responsibility for business policy decisions or ships an unapproved auto-close script.
-- **Detection signal:** After launch, analysts rubber-stamp outputs without reading citations, or disputes reopen because policy ownership was never assigned.
-- **Trade-off:** Embedding deeply accelerates discovery, but without written ownership boundaries the FDE becomes permanent tier-2 support instead of building a maintainable handoff.
+## Role Comparison Matrix
 
-## Independent Exercise
-For `CASE-0042`, write a 4-line incident ownership table answering: *"If the assistant wrongly tells an analyst to issue a provisional credit under superseded `POL-DEMO` v1, what is the FDE's immediate action, Compliance's action, and Operations' action?"* Compare your answer with [deliverables/discovery-decisions.md](../deliverables/discovery-decisions.md).
+| Role | Primary Output | Accountability | Where It Fails Without FDE Discipline |
+| :--- | :--- | :--- | :--- |
+| **Forward Deployed Engineer (FDE)** | Production AI slice + verified operational impact | End-to-end outcome, adoption, safe handoff | Over-promising or absorbing unowned client compliance duties |
+| **Core ML / Research Engineer** | Models, weights, offline accuracy metrics | Benchmark F1 / perplexity | Ships models that ignore messy ERP schemas or human review latency |
+| **Management Consultant** | Strategy deck, target operating model | Executive alignment | Stops before real data pipelines, edge cases, and rollback reality |
+| **Platform / SRE Engineer** | Cloud runtime, CI/CD, IAM, observability | Uptime, security posture, SLOs | Lacks domain context on policy grounding or abstention thresholds |
+
+## Worked Example — Boundary Assignment on `CASE-0042`
+
+- **Input:** Analyst asks why customer sees two `INR 1,250` charges at `DEMO-STORE` (`TX-100` pending, `TX-101` settled).
+- **Step 1 (FDE owns):** Build deterministic ingestion (`M03`), policy-cited RAG (`M04`), and human-approval state machine (`M05`) so the assistant cites `POL-DEMO v2 §4.2` and flags `Final posting status of TX-100`.
+- **Step 2 (Compliance SME owns):** Certify that `POL-DEMO v2 §4.2` is the legally active policy text and approve the 24-case evaluation rubric.
+- **Step 3 (Dispute Ops owns):** Assign `AUTHORIZED_REVIEWERS` (`REV-SENIOR-01`) and enforce that no analyst issues provisional credits automatically.
+- **Interpretation:** Splitting ownership prevents the FDE from acting as an unauthorized bank compliance officer while keeping end-to-end technical delivery accountable.
+
+## Where It Fails & Anti-Patterns
+
+1. **Heroic Solo Coding:** Building a slick prototype in isolation for 6 weeks without shadowing an analyst; when shown in Week 7, it misses `pending` vs. `settled` states completely.
+2. **Unbounded "Yes" Culture:** Accepting Compliance's verbal policy interpretations without written sign-off or absorbing core-banking ledger mutations (`CR-01`) into Phase 1.
+3. **Permanent Dependency:** Leaving no runbooks or reverse-shadowing drills so the system breaks the week after the FDE rolls off.
+
+## Hands-On Exercise
+
+Review [`../deliverables/problem-statement.md`](../deliverables/problem-statement.md) and list two responsibilities that remain strictly with Meridian's Compliance/Legal team even after the FDE ships the pilot. Check your reasoning against [`../assessment/solutions.md`](../assessment/solutions.md).

@@ -1,46 +1,49 @@
-# L05: Baselines and Outcomes
+# L05 — Baseline Measurement, Guardrails & Mix Distortion
 
-**Client decision:** Two months into a pilot, Operations reports that overall Average Handling Time (AHT) dropped from 18.0 minutes to 15.5 minutes—while Finance asks if that gain is real or an artifact of easier tickets entering the queue. You must define auditable metrics and detect mix-shift distortion.
+## Client Decision
 
-## Prerequisites & Glossary
-- Completed [L04](./04-process-and-root-cause.md).
-- Inspect [`shared/data/m01_tickets.csv`](../../../shared/data/m01_tickets.csv).
+Operations says *"Our average handling time is about 18 minutes."* Can you use a single overall average as your pilot success metric, or will ticket-mix shifts (Simpson's Paradox) fool you into thinking the pilot succeeded—or failed—when nothing changed?
 
-## Four Core Metrics (With Exact Formulas)
+## Terminology & First Principles
 
-Every metric must specify **population**, **numerator**, **denominator**, **time window**, and **owner** so a second team reproduces the identical number:
+- **Primary Outcome Metric:** The operational lever you aim to move (e.g., **stratified `active_touch_min`** per adopted case).
+- **Guardrail Metrics:** Hard quality/safety ceilings that **must not regress** while chasing speed (escalation rate, unsupported recommendation rate, reopening rate, PII leakage = 0).
+- **Simpson's Mix Distortion:** When the ratio of `standard` vs. `complex` tickets shifts between baseline and pilot months, the unstratified overall mean can move dramatically even if per-segment handling time never changed!
 
-1. **Active Handling Time (`MET-01`, minutes):**
-   $$\text{AHT} = \frac{\sum \text{active\_touch\_min}}{\text{count of tickets with valid active\_touch\_min}}$$
-2. **Escalation Rate (`MET-02`, %):**
-   $$\text{Escalation Rate} = \frac{\text{tickets where escalated = true}}{\text{total tickets in window}} \times 100$$
-3. **Unsupported Recommendation Rate (`MET-03`, % — Guardrail):**
-   $$\text{Unsupported Rate} = \frac{\text{audited tickets with uncited or superseded-policy advice}}{\text{total audited tickets}} \times 100$$
-4. **Customer Reopening Rate (`MET-04`, % — Guardrail):**
-   $$\text{Reopening Rate} = \frac{\text{closed tickets reopened within 14 days}}{\text{total closed tickets in window}} \times 100$$
+### Stratified Measurement & Guardrail Architecture
 
-## Worked Example: Mix-Shift Distortion (Simpson's Paradox)
+```mermaid
+flowchart TD
+    RAW["Raw Ticket Log<br/>(shared/data/m01_tickets.csv, n=12)"] --> SPLIT{"Stratify by Complexity<br/>& Closure Status"}
+    SPLIT -->|"Standard (n=7)"| S1["Mean Active Touch = 13.00 min"]
+    SPLIT -->|"Complex (n=5; 4 closed)"| S2["Mean Active Touch = 26.00 min<br/>(Closed only: 25.50 min)"]
+    SPLIT -->|"Guardrails"| G["Escalation: 33.33% (4/12)<br/>Unsupported Rec: 16.67% (2/12)<br/>Reopen Rate: 18.18% (2/11 closed)"]
+    S1 --> TARGET["Pilot Target:<br/>Save >= 4.0 net min/adopted case<br/>WITHOUT breaching any guardrail"]
+    S2 --> TARGET
+    G --> TARGET
+```
 
-Suppose **standard** tickets take 12 min and **complex** tickets take 26 min.
-- **Month 1 (Baseline):** 50% standard (500 tickets) + 50% complex (500 tickets):
-  $$\text{Overall AHT} = \frac{500(12) + 500(26)}{1000} = \frac{19,000}{1000} = 19.0\text{ min}$$
-- **Month 2 (Pilot):** Suppose the AI assistant actually made *both* groups 1 minute **slower** (standard = 13 min, complex = 27 min), **but** a seasonal promo shifted the mix to 80% standard (800) + 20% complex (200):
-  $$\text{Overall AHT} = \frac{800(13) + 200(27)}{1000} = \frac{15,800}{1000} = 15.8\text{ min}$$
+## Formulas & Exact Verified Worked Example (`shared/data/m01_tickets.csv`)
 
-**Interpretation:** Overall AHT fell by 3.2 minutes even though performance got *worse* in every segment! **Rule:** Always report AHT **stratified by complexity** (`standard` vs. `complex`) alongside the overall average.
+1. **Overall Mean Active Touch (`n = 12`):**
+   $$\bar{t}_{\text{all}} = \frac{\sum_{i=1}^{12} t_i}{12} = \frac{221\text{ min}}{12} = 18.42\text{ min}$$
+2. **Stratified Means:**
+   - Standard (`n = 7`): $\bar{t}_{\text{std}} = 13.00\text{ min}$
+   - Complex (`n = 5`): $\bar{t}_{\text{cplx}} = 26.00\text{ min}$ (or `25.50 min` across `n = 4` closed complex tickets, excluding open `TKT-005`)
+3. **Closed-Only Denominator Hygiene (`n = 11`, excluding open `TKT-005`):**
+   - Closed mean active touch = `17.55 min`
+   - Reopening rate = $\frac{2}{11} = 18.18\%$ (an open ticket cannot yet be reopened!)
+4. **Other Guardrails (`n = 12`):**
+   - Escalation rate = $\frac{4}{12} = 33.33\%$
+   - Unsupported recommendation rate = $\frac{2}{12} = 16.67\%$
 
-## Worked Baseline From `shared/data/m01_tickets.csv` (12 Records)
-- All 12 tickets have `active_touch_min` (sum = `14+12+24+16+28+11+30+15+13+26+10+22 = 221 min`).
-  - Overall mean `active_touch_min` across all 12 = `221 / 12 = 18.42 min`.
-  - Excluding `TKT-005` (missing `closed_at`), 11 closed tickets sum to `193 min` → `193 / 11 = 17.55 min`.
-  - Stratified (all 12): **7 standard** (`14+12+16+11+15+13+10 = 91 min` → **13.00 min**); **5 complex** (`24+28+30+26+22 = 130 min` → **26.00 min**).
-- **Escalation rate:** `4 / 12 = 33.33%` (`TKT-003, 005, 007, 010`).
-- **Unsupported recommendation rate:** `2 / 12 = 16.67%` (`TKT-003, 010`).
-- **Reopening rate:** `2 / 11 = 18.18%` of closed tickets (or `2 / 12 = 16.67%` of all tickets—always state the denominator!).
+**Why Denominator Discipline Matters:** If a second team computes reopening rate as `2/12 = 16.67%` while your team computes `2/11 = 18.18%`, leadership will argue over arithmetic instead of making a Go/No-Go decision. Every metric in `deliverables/metric-dictionary.csv` therefore locks its exact numerator, denominator, exclusion filter, and data owner.
 
-## Where This Fails & How to Detect It
-- **Failure mode:** Reporting AHT without guardrails (`MET-03`, `MET-04`). Analysts rush closures to hit AHT targets, causing repeat contacts to spike.
-- **Detection signal:** AHT drops while `MET-04` (reopening rate) rises—this triggers a pilot pause, not a celebration.
+## Where It Fails & Anti-Patterns
 
-## Independent Exercise
-Calculate the stratified mean `active_touch_min` for closed tickets only (`n = 11`, excluding `TKT-005`) and check whether the complex-ticket mean changes. Verify in [deliverables/metric-dictionary.csv](../deliverables/metric-dictionary.csv).
+1. **Speed Without Guardrails:** Analysts blindly click "Approve" in 30 seconds to hit a speed bonus, causing unsupported recommendations and reopens to double.
+2. **Unstratified A/B Comparisons:** Comparing a holiday week (80% standard tickets) against a fraud-spike week (60% complex tickets) without stratifying.
+
+## Hands-On Exercise
+
+Compute what the overall mean active touch would become if ticket mix shifted from `7 standard / 5 complex` to `9 standard / 3 complex` while true segment means stayed fixed at `13.00 min` and `26.00 min` (answer: `16.25 min`—a fake `2.17 min` "improvement" with zero real productivity gain!). Inspect [`../deliverables/metric-dictionary.csv`](../deliverables/metric-dictionary.csv).

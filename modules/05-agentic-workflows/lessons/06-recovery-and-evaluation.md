@@ -1,20 +1,47 @@
-# L06: Recovery and Evaluation
+# L06 — Crash Recovery, Restart Safety & Agent Evaluation
 
-**Client decision:** Your worker process crashes right after drafting `CASE-0042` and before the reviewer submits approval—or a tool call times out and the webhook replays twice. You must prove safe checkpoint recovery and compare agent metrics against the simpler non-agent baseline.
+## Client Decision
 
-## Prerequisites & Glossary
-- Completed [L05](./05-human-review.md).
+Meridian's container orchestrator restarts the worker pod while `CASE-0042` is sitting in `AWAIT_APPROVAL` waiting for `REV-SENIOR-01`. When the new pod boots and receives the approval webhook, how do you guarantee **zero lost state, zero duplicate notes, and auditable traces**?
 
-## Recovery Mechanisms
-- **Delayed tool:** Enforced timeout + 1 bounded retry; on second failure, transition to `DEGRADED_RETRY_LATER` without losing case state.
-- **Worker restart:** `CaseStateStore` persists JSON checkpoints keyed by `(customer_id, case_id)`. A fresh `DisputeAgentWorkflow` instance reloads the exact `draft_version`, `state`, and `applied_approvals` set so restarts never lose pending approvals or replay already-written notes.
-- **Redacted audit log:** Every step writes a structured JSONL trace (`deliverables/sample-traces.jsonl`) containing `case_id`, `step`, `tool`, `decision`, and `status`—with zero raw emails or PANs.
+## Terminology & First Principles
 
-## Agent vs. Non-Agent Baseline Evaluation (`deliverables/workflow-evaluation.csv`)
-| System | Task Completion | Approval Bypass Count | Avg Tool Calls | Restart Recovery |
-|---|---:|---:|---:|---|
-| Non-agent linear baseline | 100% (happy path) | 0 | 2.0 | Manual restart |
-| **Controlled state-graph agent** | **100%** | **0** | **2.5** | **Automatic checkpoint resume** |
+- **Checkpoint Persistence (`CaseStateStore`):** After every state transition (`INTAKE → AWAIT_APPROVAL → COMMITTED`), persist the full `CaseRecord` (including `draft_version`, `applied_approvals`, and `traces`) to durable storage (`checkpoint_path` locally; PostgreSQL in production).
+- **Restart Recovery Test:** Instantiate a brand-new `CaseStateStore(checkpoint_path)` and `DisputeAgentWorkflow` object (simulating a cold pod restart), submit the pending approval, and verify it commits cleanly once—and that a replay still stays idempotent!
+- **Agent Evaluation Beyond Accuracy:** Measure **step count**, **tool-call validity**, **unapproved-write count (must be 0)**, **recovery success**, and **trace completeness** (`deliverables/sample-traces.jsonl`).
 
-## Independent Exercise
-Run `python3 -m unittest discover -s modules/05-agentic-workflows/tests -p "test_*.py" -v` and inspect `deliverables/sample-traces.jsonl`.
+### Cold-Restart Checkpoint Recovery Sequence
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant UI as Analyst / Reviewer UI
+    participant W1 as Worker Pod #1
+    participant DB as Durable Checkpoint Store
+    participant W2 as Worker Pod #2 (After Restart)
+
+    UI->>W1: run_triage(CASE-0042)
+    W1->>DB: Save Checkpoint (state=AWAIT_APPROVAL, draft_v=1)
+    W1-->>UI: Draft Ready (approval_required=true)
+    Note over W1: Pod #1 Crashes / Restarts!
+    UI->>W2: submit_approval(APR-42, draft_v=1)
+    W2->>DB: Load Checkpoint (CASE-0042, CUST-1001)
+    DB-->>W2: state=AWAIT_APPROVAL, draft_v=1
+    W2->>DB: Commit 1 Note + Save applied_approvals[APR-42]
+    W2-->>UI: 200 OK (executed=true, notes_written_total=1)
+```
+
+## Worked Example — Verified `test_worker_restart_recovers_checkpoint_safely`
+
+1. Worker 1 runs `run_triage(case_42)` using a temporary JSON checkpoint file and exits.
+2. Worker 2 boots fresh from the same checkpoint file, loads `CASE-0042` (`state == "AWAIT_APPROVAL"`), commits `APR-42`, and writes `1` note.
+3. Worker 3 boots fresh from the same checkpoint file and replays `APR-42` → returns `idempotent_replay: true`, `notes_written_total == 1`.
+
+## Where It Fails & Anti-Patterns
+
+1. **Checkpointing Only at End of Workflow:** Losing state during `AWAIT_APPROVAL` forces analysts to re-triage cases after every deployment rollout.
+2. **Evaluating Only Final Text Quality:** Ignoring step count, duplicate writes, and trace completeness hides dangerous workflow bugs until production.
+
+## Hands-On Exercise
+
+Inspect [`../deliverables/sample-traces.jsonl`](../deliverables/sample-traces.jsonl) and [`../deliverables/workflow-evaluation.csv`](../deliverables/workflow-evaluation.csv) to verify every state transition is logged cleanly.

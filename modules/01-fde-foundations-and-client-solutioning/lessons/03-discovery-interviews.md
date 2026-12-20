@@ -1,36 +1,47 @@
-# L03: Discovery Interviews
+# L03 — Structured Discovery Interviews (Card Disputes, Churn & AML)
 
-**Client decision:** You have 45 minutes with four Meridian Bank stakeholders (Operations Sponsor, Support Lead, Compliance Officer, and CRM Engineer). You must extract verifiable facts about why disputes take too long—without letting leading questions bias the room toward a predetermined AI solution.
+## Client Decision
 
-## Prerequisites & Glossary
-- Completed [L02](./02-stakeholder-mapping.md).
+You have 45 minutes each with Dispute Support, Operations, Compliance, and Engineering. If you ask *"What AI features do you want?"*, you will get wish lists instead of solvable engineering problems. How do you run evidence-backed discovery interviews?
 
-## Turning Leading Questions Into Neutral Discovery Questions
+## Terminology & First Principles
 
-| Leading Question (Avoid) | Why It Fails | Neutral Question (Use Instead) |
-|---|---|---|
-| "Would an AI chatbot cut your dispute time in half?" | Forces agreement with an unvalidated solution | "Walk me through the last duplicate-charge ticket you handled—where did you spend the most minutes?" |
-| "Are analysts struggling to find policies?" | Assumes search is the bottleneck | "When you saw `CASE-0042`, which screens or documents did you open before writing your note?" |
-| "Can we get full production CRM access next week?" | Triggers defensive refusal | "What approval steps and redaction rules apply before a non-production service reads dispute summaries?" |
+Effective FDE discovery follows **Symptom → Artifact → Constraint → Metric**:
+1. **Ask about the last 5 real tickets**, not hypothetical averages (*"Walk me through the exact screens you clicked on `CASE-0042` yesterday"*).
+2. **Collect primary artifacts** (CSV exports, policy PDFs, escalation logs) to verify claims against data.
+3. **Surface hidden exceptions** (e.g., pending authorizations vs. settled charges, outdated intranet PDFs).
 
-## Worked Example: Annotated 4-Role Discovery Transcript *(Fictional)*
+### Discovery Interview Funnel
 
-1. **VP Operations:** *"Our average handle time is 18 minutes and we need it under 12 minutes by Q3."*
-   - **Tag:** `Constraint / Target` + `Assumption` (unverified whether 18 min is active touch time or includes customer wait time).
-2. **Support Lead:** *"Yesterday on `CASE-0042`, an analyst waited 15 minutes checking whether `POL-DEMO` v1 or v2 applied to a pending + settled pair. Two cases last week were reopened because someone cited the old 2024 rule."*
-   - **Tag:** `Evidence` (concrete recent example showing policy-version confusion causes rework).
-3. **Compliance Officer:** *"No tool may auto-issue refunds or write to the CRM without a named reviewer approving the exact draft. Also, card numbers and emails cannot leave the bank VPC."*
-   - **Tag:** `Hard Constraint` (authority boundary + data residency).
-4. **CRM Engineer:** *"Our Spring Boot Case API handles 200 req/s, returns 503 during nightly batch windows, and has no sandbox for write endpoints yet."*
-   - **Tag:** `Evidence` + `Open Question` (exact nightly window hours and sandbox ETA?).
+```mermaid
+flowchart TD
+    Q1["1. Anchor on Recent Cases<br/>(Walk through last 5 tickets)"] --> Q2["2. Inspect Primary Artifacts<br/>(m01_tickets.csv, POL-DEMO v1/v2)"]
+    Q2 --> Q3["3. Quantify Friction & Errors<br/>(Touch time, escalations, reopens)"]
+    Q3 --> Q4["4. Surface Hard Constraints<br/>(Zero PII logs, HITL approval, no fund moves)"]
+    Q4 --> Q5["5. Lock Verifiable Acceptance Criteria<br/>(Problem Statement + Metric Dictionary)"]
+```
 
-## Cross-Domain Pattern: Churn & AML Discovery (Independent Scenarios)
-- **Customer Churn Discovery:** A telecom VP asks for a "churn prediction model." Neutral discovery reveals retention agents already know which accounts will churn—they lack authority to offer contract discounts without manager approval. The bottleneck is approval latency, not prediction accuracy.
-- **Anti-Money Laundering (AML) Discovery:** A compliance team asks to "auto-close false-positive alerts with AI." Discovery reveals regulators require auditable reasoning for every closed alert; the viable scope is an evidence-assembly assistant with mandatory human sign-off, never autonomous closure.
+## Cross-Domain Discovery Comparisons (Independent Scenarios)
 
-## Where This Fails & How to Detect It
-- **Failure mode:** Recording stakeholder opinions as facts.
-- **Detection signal:** Requirements contain phrases like "users usually..." without a ticket ID, timestamp, or SQL query backing them up.
+| Scenario | Vague Client Request | Evidence-First Discovery Questions | Hidden Operational Reality Uncovered |
+| :--- | :--- | :--- | :--- |
+| **Card Disputes (Meridian)** | "Cut dispute handling time in half" | "Show me 12 closed tickets and which policy PDF you opened." | Analysts confuse `POL-DEMO v1` vs `v2` and spend 6 min hunting PDFs; `33.33%` escalate. |
+| **Enterprise Churn Prevention** | "Predict which accounts will churn" | "Which save-playbooks actually exist 60 days before renewal?" | Predicting churn 5 days before renewal is useless; CSMs need a 90-day early warning tied to usage drops. |
+| **Anti-Money Laundering (AML)** | "Use AI to auto-close false alerts" | "What audit trail must an investigator sign for a regulator?" | Auto-closing alerts violates audit policy; AI must assemble evidence dossiers while humans sign closures. |
 
-## Independent Exercise
-Rewrite *"Don't you think a RAG system with GPT would fix your reopened tickets?"* into two neutral discovery questions and list what evidence you would ask to inspect afterward. Compare with [assessment/solutions.md](../assessment/solutions.md).
+## Worked Example — Turning Conflicting Quotes into Decisions
+
+- **Support Lead (Simulated):** *"Analysts waste 6 minutes searching SharePoint for duplicate-charge rules."*
+- **Compliance (Simulated):** *"Last month two analysts cited superseded `POL-DEMO v1` and told customers to dispute a pending hold prematurely."*
+- **Engineering (Simulated):** *"Our CRM API times out occasionally; duplicate POSTs create duplicate case notes."*
+- **Synthesized Discovery Output:** Every requirement maps directly to a later module: effective-date filtering (`M03/M04`), idempotent CRM writes (`M05`), and read-only fallback on CRM outage (`M02/M06`).
+
+## Where It Fails & Anti-Patterns
+
+1. **Leading with a Solution:** Pitching "Let's deploy a multi-agent LLM" before verifying whether a deterministic SQL filter or policy search solves 80% of the pain.
+2. **Trusting Memory Over Logs:** Relying on *"I think tickets take 30 minutes"* instead of measuring `m01_tickets.csv` (`18.42 min` mean).
+3. **Skipping Exception Paths:** Only asking about the happy path and missing cases where no policy exists (`CASE-0043`).
+
+## Hands-On Exercise
+
+Read [`../deliverables/discovery-decisions.md`](../deliverables/discovery-decisions.md) and draft 3 evidence-seeking questions you would ask Meridian's Card Ledger Engineer before signing off on data contracts.
