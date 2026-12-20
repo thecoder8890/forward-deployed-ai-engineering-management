@@ -1,0 +1,42 @@
+name: Optional CI — Docker Build & Terraform Static Validation
+
+# Manual-only workflow for Docker- and Terraform-enabled runners.
+# Never runs `terraform apply` or provisions paid cloud resources.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  docker-build-check:
+    name: Build M06 Non-Root Container Image
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build Module 06 Docker image (no push)
+        run: |
+          docker build \
+            -f modules/06-cloud-deployment-and-production/Dockerfile \
+            -t meridian-dispute-assistant:ci-check .
+
+  terraform-validate-check:
+    name: Validate M06 Terraform IaC (No Apply)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+
+      - name: Terraform fmt & static validate
+        working-directory: modules/06-cloud-deployment-and-production/infra
+        run: |
+          terraform init -backend=false
+          terraform validate

@@ -100,3 +100,4 @@ flowchart LR
 - [PROGRESS.md](./PROGRESS.md) — Live module completion, test, and verification tracker.
 - [SOURCES.md](./SOURCES.md) — Primary documentation, regulatory sources, and verification log.
 - [GLOSSARY.md](./GLOSSARY.md) — Shared definitions, units, and acronyms used across all 10 modules.
+- [WORKFLOWS.md](./WORKFLOWS.md) — End-to-end engineering, operational, and governance workflows (with Mermaid diagrams) plus the 4 GitHub Actions CI/CD pipelines in [.github/workflows/](./.github/workflows/).

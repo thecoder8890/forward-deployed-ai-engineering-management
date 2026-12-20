@@ -1,0 +1,40 @@
+name: Operational Drill — Policy Refresh & Drift Regression Check
+
+on:
+  workflow_dispatch:
+    inputs:
+      reason:
+        description: "Reason for policy refresh drill (e.g. Week 11 reverse-shadowing)"
+        required: false
+        default: "Scheduled policy refresh & regression check"
+
+permissions:
+  contents: read
+
+jobs:
+  policy-refresh-drill:
+    name: Re-Index Policies, Verify Idempotency & Run Eval Regression
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run M03 pipeline twice and verify idempotent chunk hashes
+        run: |
+          python3 - << 'EOF'
+          import sys
+          sys.path.insert(0, "modules/03-data-layer-engineering/src")
+          from pipeline import run_pipeline
+          run1 = run_pipeline(write_outputs=False)["section_chunks"]
+          run2 = run_pipeline(write_outputs=False)["section_chunks"]
+          assert run1 == run2, "Non-idempotent policy chunk generation detected!"
+          print(f"Idempotency verified: {len(run1)} identical policy chunks across 2 runs.")
+          EOF
+
+      - name: Run M04 regression evaluation & M05/M06 end-to-end demo
+        run: python3 shared/tools/run_demo.py
